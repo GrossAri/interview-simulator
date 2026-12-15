@@ -1,0 +1,20 @@
+# Acceptance checks (spec.md) — run on the live site
+
+Status: not run · pass · fail. Update a row every time a check is run.
+
+| # | Check | Covers | Status | Date | Tested by | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Signed out, open Setup and History directly → sign-in page, no content | A1 | not run | | | |
+| 2 | New Google account → notice must be accepted before Setup | A2, A4 | not run | | | |
+| 3 | 15 s silence mid-answer → turn does not end, transcript has both parts | I2 | not run | | | |
+| 4 | Mention a name/number → follow-up refers to it | I3 | not run | | | |
+| 5 | Finish Short interview → report in 60 s: note+quote per answer, 4 measures, exactly 3 fixes | F1–F4 | not run | | | |
+| 6 | Say "um" five times → filler count 4, 5 or 6 | F3 | not run | | | Depends on STT decision (b) in ARCHITECTURE.md |
+| 7 | End after one answer → report for that one answer | I7 | not run | | | |
+| 8 | Sign out/in, open from History → transcript, audio, report unchanged | H1, H2, D1 | not run | | | |
+| 9 | Fourth interview same day → Start disabled, shows reset time | A3 | not run | | | Day = America/New_York |
+| 10 | Second user opens first user's interview address → no content | P1 | not run | | | |
+| 11 | Team account → Team view shows both users + AI call logs, export downloads | T1, T2 | not run | | | |
+| 12 | Block mic, try to start → instructions shown, does not start | Failure cases | not run | | | |
+| 13 | Delete interview → gone from History, in Team view marked deleted | H3, T1 | not run | | | |
+| 14 | Search page source and repo for keys → none | P3 | not run | | | |
