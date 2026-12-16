@@ -18,8 +18,10 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 
 **Sign-in, notice, roles (F1).** Google → `/auth/callback` → `/setup`. Every signed-in screen calls `requireAccount()` (`src/lib/auth.ts`, via `SignedInShell`): it creates the `accounts` row if missing, sends the user to `/notice` until the notice is accepted (A4), and works out the role on **every request** from `INSTRUCTOR_EMAILS` / `TEAM_EMAILS` (A5, A6), so editing a list in Vercel takes effect without code or a new sign-in. The saved `role` column is only a copy. `/notice`'s "I accept" is a server action that takes the user id from the session, never the form. Team and Instructor are both "staff" (`isStaff`).
 
-## API routes (planned; filled in per feature)
-`/auth/callback` (Google OAuth return) · `/api/interviews` (start, cap check) · `/api/turns` (upload answer audio, transcribe, next question) · `/api/tts` · `/api/report` (analyze, retry) · `/api/rating` · `/api/team/export`.
+## API routes
+Built: `POST /api/interviews/[id]/question` (F3.1: the first question; idempotent, so a reload returns the saved turn 1) · `GET /api/turns/[turnId]/speech` (the turn's question as mp3, one TTS call per request; the browser fetches it once and plays the blob).
+Start is a server action (`src/app/setup/actions.ts`), not a route. Every route checks the session and the notice, then `getOwnInterview()` (`src/lib/interviews.ts`): owner only, not deleted, otherwise 404 (P1).
+Planned: `/api/turns` (upload answer audio, transcribe, next question) · `/api/report` (analyze, retry) · `/api/rating` · `/api/team/export`.
 
 ## Tables and audio (D1, F2)
 Migrations in `supabase/migrations/`, run in order in Supabase > SQL Editor: `001_accounts.sql` (F1), `002_interviews.sql`, `003_audio_storage.sql`.
@@ -40,7 +42,7 @@ Migrations in `supabase/migrations/`, run in order in Supabase > SQL Editor: `00
 - **D2**: turns keep question text, transcript, word timestamps and timings; reports keep prompt version and model; `ai_calls` keep full input and output. Enough to rerun the analyzer offline and compare reports.
 
 ## How a turn flows
-1. Server writes the question text to `turns`, OpenAI TTS speaks it; the browser plays it and shows the text.
+1. Setup's Start inserts the `interviews` row (in_progress) and opens `/interview/[id]`. The page POSTs `/question`: the LLM writes the question (`prompts/interviewer.v1.md`), the server saves it to `turns`, and the page shows the text. Then it fetches `/speech` once and plays the mp3 from a blob URL ("Interviewer is speaking"). If the browser blocks autoplay, a "Play question" button appears.
 2. When playback ends the browser starts recording (MediaRecorder). The live transcript on screen is browser speech recognition, display only.
 3. User clicks Done answering (or 3:00 passes). Browser uploads the audio and its recording duration.
 4. Server stores the audio in Storage, transcribes it (see decision b), computes the measures, saves the turn, then asks the LLM for the follow-up or next question and returns it with TTS audio. Every AI call goes through one helper that writes an `ai_calls` row.
@@ -60,3 +62,9 @@ Migrations in `supabase/migrations/`, run in order in Supabase > SQL Editor: `00
 - **Deprecation:** OpenAI shuts down `whisper-1` on **Feb 26 2027**. Fine for v1 (due Dec 17 2026); after that, move timestamps to another source.
 
 **(c) Time zone of the daily cap's "calendar day": America/New_York.** The course, team and deadline are in ET. The cap counts interviews whose start time falls in today's ET date, excluding failed ones; the disabled Start button shows "Resets at 12:00 AM ET".
+
+## AI helper and models (F3.1, Dec 16 2026)
+`src/lib/ai.ts` is the only place that calls OpenAI or reads `OPENAI_API_KEY` (server only, P3). Every call goes through `logged()`, which writes one `ai_calls` row with step, prompt version, model, input, output, response ms, cost and error, on success and on failure (D2). SDK retries are off (`maxRetries: 0`), so each real call is logged; the retry-once rule comes in F6. Each model name is one constant there, so a switch is a one-line edit. Prices checked on developers.openai.com Dec 16 2026.
+- **Interviewer LLM: `gpt-6.1-terra`**, Responses API (recommended for new projects), `reasoning.effort: "none"` (the lowest it supports) for speed (I4). $1 / $5 per 1M input / output tokens; cost is computed from the returned token usage. Chosen over `gpt-6-luna` ($0.10 / $0.50) for follow-ups that refer to specifics (check 4). We may try luna for follow-ups once F3.3 works, and keep it only if check 4 still passes every time. The F4 report model is a separate choice.
+- **Voice: `tts-1`**, `/v1/audio/speech`, voice `alloy`, mp3. $15 per 1M characters, so the logged cost is exact (characters × price). Lowest latency of the TTS models. **Shuts down Jan 6 2027** (with `tts-1-hd` and `gpt-4o-mini-tts`; the replacement is the Realtime API). That is after the Dec 17 deadline, so it is fine for v1.
+- Prompts are read from `prompts/` at run time; `next.config.ts` `outputFileTracingIncludes` ships them with the API routes on Vercel.

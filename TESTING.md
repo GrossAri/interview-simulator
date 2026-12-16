@@ -15,6 +15,6 @@ Status: not run · pass · fail. Update a row every time a check is run.
 | 9 | Fourth interview same day → Start disabled, shows reset time | A3 | not run | | | Day = America/New_York |
 | 10 | Second user opens first user's interview address → no content | P1 | not run | | | F2: RLS limits rows and audio to owner/staff. supabase/rls_check.sql passed on live Supabase Dec 16 (Ari). Needs the interview screens. |
 | 11 | Team account → Team view shows both users + AI call logs, export downloads | T1, T2 | not run | | | |
-| 12 | Block mic, try to start → instructions shown, does not start | Failure cases | not run | | | |
+| 12 | Block mic, try to start → instructions shown, does not start | Failure cases | not run | | | F3.1: Setup shows how to allow the mic (Chrome/Edge, Safari, OS) and Start stays disabled until the mic check hears a voice. Run on live after merge. |
 | 13 | Delete interview → gone from History, in Team view marked deleted | H3, T1 | not run | | | F2: `interviews.deleted_by_user_at` hides it from the owner via RLS, staff still read it. Needs F5 and F7. |
-| 14 | Search page source and repo for keys → none | P3 | not run | | | |
+| 14 | Search page source and repo for keys → none | P3 | not run | | | F3.1 local build Dec 16 (Claude): no key pattern, `OPENAI_API_KEY` or `SERVICE_ROLE` in `.next/static`. The key is read only in `src/lib/ai.ts`. |
