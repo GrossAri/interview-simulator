@@ -13,3 +13,5 @@ Spec: [spec.md](spec.md) · Design and decisions: [ARCHITECTURE.md](ARCHITECTURE
 2. **Google sign-in:** in Google Cloud Console create an OAuth client (Web). Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`. Paste the client ID and secret into Supabase > Authentication > Providers > Google.
 3. **Supabase redirect URLs:** Authentication > URL Configuration. Site URL = the Vercel production URL. Add `http://localhost:3000/**` and `https://<vercel-url>/**` to Redirect URLs.
 4. **Vercel:** import the GitHub repo, add the same env vars as `.env.local` (plus `OPENAI_API_KEY`, `TEAM_EMAILS`), deploy. Vercel serves HTTPS only (P5).
+
+Vercel URL: https://vercel.com/ari-fb13/interview-simulator
