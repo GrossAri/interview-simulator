@@ -9,7 +9,7 @@ Status: not run · pass · fail. Update a row every time a check is run.
 | 3 | 15 s silence mid-answer → turn does not end, transcript has both parts | I2 | not run | | | F3.2: turn ends only on Done or 3:00; nothing listens for silence; live transcript restarts after silence. Not hand-tested yet. |
 | 4 | Mention a name/number → follow-up refers to it | I3 | not run | | | |
 | 5 | Finish Short interview → report in 60 s: note+quote per answer, 4 measures, exactly 3 fixes | F1–F4 | not run | | | |
-| 6 | Say "um" five times → filler count 4, 5 or 6 | F3 | not run | | | Depends on STT decision (b) in ARCHITECTURE.md. F3.2: whisper-1 with filler prompt `stt-fillers.v1` built; "um" x5 hand test on localhost not run yet. Needs F4 for the count. |
+| 6 | Say "um" five times → filler count 4, 5 or 6 | F3 | not run | | | Depends on STT decision (b) in ARCHITECTURE.md. F3.2 localhost Dec 16 (Ari), whisper-1 + `stt-fillers.v1`, "um" x5 in one answer: run 1 count 0, run 2 count 5. Inconsistent, not passed; needs more runs (and F4 for the report count). |
 | 7 | End after one answer → report for that one answer | I7 | not run | | | |
 | 8 | Sign out/in, open from History → transcript, audio, report unchanged | H1, H2, D1 | not run | | | F2: tables and private `answers` bucket in place (run migrations 002, 003); needs F3–F5. |
 | 9 | Fourth interview same day → Start disabled, shows reset time | A3 | not run | | | Day = America/New_York |
