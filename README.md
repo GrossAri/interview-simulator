@@ -14,4 +14,4 @@ Spec: [spec.md](spec.md) · Design and decisions: [ARCHITECTURE.md](ARCHITECTURE
 3. **Supabase redirect URLs:** Authentication > URL Configuration. Site URL = the Vercel production URL. Add `http://localhost:3000/**` and `https://<vercel-url>/**` to Redirect URLs.
 4. **Vercel:** import the GitHub repo, add the same env vars as `.env.local` (plus `OPENAI_API_KEY`, `TEAM_EMAILS`), deploy. Vercel serves HTTPS only (P5).
 
-Vercel URL: https://vercel.com/ari-fb13/interview-simulator
+Vercel URL: https://interview-simulator-quvf0brz3-ari-fb13.vercel.app
