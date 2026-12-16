@@ -24,9 +24,15 @@ type Recognition = {
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onstart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   start: () => void;
   abort: () => void;
 };
+
+// Development only: when Chrome hears speech and when each result arrives, in ms since recording started.
+// Shows whether a lagging live transcript is late from the browser's recognizer or late on screen.
+const LOG_LIVE = process.env.NODE_ENV === "development";
 
 function newRecognition(): Recognition | null {
   const w = window as unknown as Record<string, (new () => Recognition) | undefined>;
@@ -81,6 +87,11 @@ export function useAnswerRecorder(onLimit: () => void) {
     rec.continuous = true;
     rec.interimResults = true;
     rec.lang = "en-US";
+    const log = (what: string, text = "") => {
+      if (LOG_LIVE) console.debug(`[live ${Math.round(performance.now() - startedAt.current)} ms] ${what}`, text);
+    };
+    rec.onstart = () => log("recognizer started");
+    rec.onspeechstart = () => log("speech heard");
     rec.onresult = (e) => {
       let interim = "";
       let done = "";
@@ -89,10 +100,12 @@ export function useAnswerRecorder(onLimit: () => void) {
         if (r.isFinal) done += r[0].transcript;
         else interim += r[0].transcript;
       }
+      log(done ? "final" : "interim", done || interim);
       if (done) setFinalText((t) => (t ? `${t} ${done.trim()}` : done.trim()));
       setInterimText(interim);
     };
     rec.onerror = (e) => {
+      log(`error ${e.error}`);
       // "no-speech", "network", "aborted" are normal; only a refusal stops the live transcript.
       // None of these touch the recording or the turn.
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
@@ -103,6 +116,7 @@ export function useAnswerRecorder(onLimit: () => void) {
     // Browser speech recognition stops by itself after silence: restart it while the answer goes on.
     rec.onend = () => {
       if (recognition.current !== rec) return; // an older session ending late
+      log("recognizer ended");
       setInterimText("");
       if (!listening.current) return;
       try {
