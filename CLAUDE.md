@@ -32,8 +32,40 @@ Due: deployed on a live URL by **Thu Dec 17, 11:59 PM ET**. Aim to finish early.
 - Every AI call goes through one helper that writes the AI call log row,
   including errors, time, and cost.
 - Never fake success. If a step failed, show and save it as failed (Failure cases).
-- Small commits with clear messages. One branch and PR per feature, linked to
-  its GitHub issue.
+
+## Session workflow
+Work is split into feature branches, numbered in the order of work:
+F1 feat/01-auth-roles (A1–A6) · F2 feat/02-db-storage (D1)
+F3 feat/03-interview-loop (S1–S4, I1–I7) · F4 feat/04-report (F1–F5, D2)
+F5 feat/05-history-cap (H1–H3, A3) · F6 feat/06-failures-ai-log
+F7 feat/07-team-view (T1–T3, Avi) · F8 feat/08-acceptance-checks
+Session names: "FN.M - task" (Mth session on branch N; a branch may span
+several sessions) or "SETUP.N - task" (setup or audit, no feature branch).
+Each session is reviewed in a Cowork thread named "Review <session name>".
+
+Every session:
+1. Confirm the session name, branch and goal from the starter prompt.
+   Work only on that branch. One GitHub issue and one PR per branch; the PR
+   opens in the branch's last session. SETUP sessions that are audits
+   change no files.
+2. Plan first (plan mode): files to touch, spec IDs covered, how to test by
+   hand. Wait for OK before coding.
+3. Stay in scope. List out-of-scope findings at the end; don't do them.
+4. Never fake success. No secrets in code or the browser (P3). Every AI call
+   goes through the single logging helper (D2).
+5. Small commits. Update TESTING.md / ARCHITECTURE.md when affected.
+   No other new .md files.
+6. Ask rather than guess where the spec is silent.
+7. End by printing:
+   ## Handoff: <session name>
+   - Branch / PR / issue:
+   - Spec IDs covered (and acceptance checks this should make pass):
+   - What changed (files, tables, routes, env vars):
+   - How to test by hand, step by step:
+   - Verified myself vs. not yet verified:
+   - Known gaps, risks, out-of-scope findings:
+   - Decisions made (and why):
+   - Next session: <name + goal>
 
 ## Ownership (for issues and CONTRIBUTIONS.md)
 - **Ari:** repo, deploy, auth/roles/notice, database and storage, interview loop,

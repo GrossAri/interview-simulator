@@ -4,8 +4,8 @@ Status: not run · pass · fail. Update a row every time a check is run.
 
 | # | Check | Covers | Status | Date | Tested by | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Signed out, open Setup and History directly → sign-in page, no content | A1 | not run | | | |
-| 2 | New Google account → notice must be accepted before Setup | A2, A4 | not run | | | |
+| 1 | Signed out, open Setup and History directly → sign-in page, no content | A1 | not run | | | Local dev Dec 15 (Claude, curl): /setup, /history, /notice, /team → 307 to /; /api/* → 401. Run on live after merge. |
+| 2 | New Google account → notice must be accepted before Setup | A2, A4 | not run | | | Needs accounts table (run supabase/migrations/001_accounts.sql) and a never-seen Google account. |
 | 3 | 15 s silence mid-answer → turn does not end, transcript has both parts | I2 | not run | | | |
 | 4 | Mention a name/number → follow-up refers to it | I3 | not run | | | |
 | 5 | Finish Short interview → report in 60 s: note+quote per answer, 4 measures, exactly 3 fixes | F1–F4 | not run | | | |
