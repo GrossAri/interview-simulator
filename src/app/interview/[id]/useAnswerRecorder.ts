@@ -14,7 +14,14 @@ const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
 const BITS_PER_SECOND = 64_000; // 3 minutes is about 1.4 MB, well under Vercel's 4.5 MB request limit
 
 export type MicResult = "ok" | "blocked" | "missing" | "error";
-export type Recording = { blob: Blob; recordingMs: number };
+// speechStartMs: when the user started speaking, ms after recording started; null if no speech was detected.
+export type Recording = { blob: Blob; recordingMs: number; speechStartMs: number | null };
+
+// Time to start (ARCHITECTURE.md decision a): the first moment the mic level stays above SPEECH_RMS for
+// SPEECH_HOLD_MS. Same threshold as the Setup mic check. A single click or bump is shorter than that.
+const SPEECH_RMS = 0.02;
+const SPEECH_HOLD_MS = 150;
+const LEVEL_EVERY_MS = 20;
 
 // The parts of the Web Speech API used here (not in TypeScript's DOM types everywhere).
 type Recognition = {
@@ -51,6 +58,8 @@ export function useAnswerRecorder(onLimit: () => void) {
   const chunks = useRef<Blob[]>([]);
   const startedAt = useRef(0);
   const timer = useRef<number | null>(null);
+  const level = useRef<{ ctx: AudioContext; interval: number } | null>(null); // the speech-start detector
+  const speechStartMs = useRef<number | null>(null);
   const recognition = useRef<Recognition | null>(null);
   const listening = useRef(false); // true while the live transcript should keep running
   const onLimitRef = useRef(onLimit);
@@ -139,6 +148,50 @@ export function useAnswerRecorder(onLimit: () => void) {
     timer.current = null;
   };
 
+  const stopLevel = useCallback(() => {
+    if (!level.current) return;
+    window.clearInterval(level.current.interval);
+    level.current.ctx.close().catch(() => {});
+    level.current = null;
+  }, []);
+
+  // Watch the mic level until speech has lasted SPEECH_HOLD_MS, then note when that speech began.
+  // If this cannot run (no audio processing), speechStartMs stays null and the server uses whisper's first word.
+  const startLevel = useCallback((mic: MediaStream) => {
+    stopLevel();
+    speechStartMs.current = null;
+    try {
+      const w = window as unknown as { webkitAudioContext?: typeof AudioContext };
+      const ctx = new (window.AudioContext ?? w.webkitAudioContext!)();
+      ctx.resume().catch(() => {});
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024; // about 21 ms of audio per reading
+      ctx.createMediaStreamSource(mic).connect(analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      let runStart: number | null = null; // ms after recording start when the current loud run began
+      const interval = window.setInterval(() => {
+        if (ctx.state !== "running") return;
+        analyser.getFloatTimeDomainData(samples);
+        let sum = 0;
+        for (const x of samples) sum += x * x;
+        const now = performance.now() - startedAt.current;
+        if (Math.sqrt(sum / samples.length) > SPEECH_RMS) {
+          // The reading covers the last ~21 ms, so the run began that much earlier.
+          runStart ??= Math.max(0, now - (analyser.fftSize / ctx.sampleRate) * 1000);
+          if (now - runStart >= SPEECH_HOLD_MS) {
+            speechStartMs.current = Math.round(runStart);
+            stopLevel();
+          }
+        } else {
+          runStart = null;
+        }
+      }, LEVEL_EVERY_MS);
+      level.current = { ctx, interval };
+    } catch {
+      level.current = null;
+    }
+  }, [stopLevel]);
+
   // Start recording now. Second 0 of the audio = the end of the question (ARCHITECTURE.md decision a).
   // Throws if the microphone is not ready.
   const start = useCallback(() => {
@@ -152,6 +205,7 @@ export function useAnswerRecorder(onLimit: () => void) {
     rec.start(1000);
     recorder.current = rec;
     startedAt.current = performance.now();
+    startLevel(stream.current);
 
     setElapsedMs(0);
     setFinalText("");
@@ -169,36 +223,39 @@ export function useAnswerRecorder(onLimit: () => void) {
         onLimitRef.current();
       }
     }, 250);
-  }, [startLive]);
+  }, [startLevel, startLive]);
 
   // Stop recording and return the audio with its duration (from start to Done, or to 3:00).
   const stop = useCallback((): Promise<Recording> => {
     const rec = recorder.current;
     const recordingMs = Math.round(Math.min(performance.now() - startedAt.current, LIMIT_MS));
     clearTimer();
+    stopLevel();
     stopLive();
+    const speechStart = speechStartMs.current;
     recorder.current = null;
     if (!rec || rec.state === "inactive") return Promise.reject(new Error("The recording had already stopped."));
     return new Promise((resolve, reject) => {
       rec.onstop = () => {
         const blob = new Blob(chunks.current, { type: rec.mimeType || chunks.current[0]?.type || "audio/webm" });
         if (blob.size === 0) reject(new Error("The recording is empty."));
-        else resolve({ blob, recordingMs });
+        else resolve({ blob, recordingMs, speechStartMs: speechStart });
       };
       rec.onerror = () => reject(new Error("The recording failed."));
       rec.stop();
     });
-  }, [stopLive]);
+  }, [stopLevel, stopLive]);
 
   // Let go of the microphone, the live transcript and the clock.
   const release = useCallback(() => {
     clearTimer();
+    stopLevel();
     stopLive();
     if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop();
     recorder.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
-  }, [stopLive]);
+  }, [stopLevel, stopLive]);
 
   useEffect(() => release, [release]);
 

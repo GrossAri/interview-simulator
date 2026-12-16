@@ -193,6 +193,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     const form = new FormData();
     form.append("audio", rec.blob, `answer.${ext}`);
     form.append("recording_ms", String(rec.recordingMs));
+    if (rec.speechStartMs !== null) form.append("speech_start_ms", String(rec.speechStartMs));
     const res = await fetch(`/api/turns/${question.turnId}/answer`, { method: "POST", body: form }).catch(
       () => null,
     );

@@ -15,7 +15,8 @@ const fail = (status: number, error: string, code?: string) => Response.json({ e
 
 // POST: one recorded answer (I2, D1). Stores the audio, transcribes it on the server, works out time to start
 // and answer length (ARCHITECTURE.md decision a) and saves them on the turn. Owner only (P1).
-// Form fields: audio (the recording), recording_ms (the browser's recording duration).
+// Form fields: audio (the recording), recording_ms (the browser's recording duration), and speech_start_ms
+// (optional: when the browser's mic level first showed speech, ms after recording started).
 export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/answer">) {
   const account = await getAccount();
   if (!account?.noticeAcceptedAt) return fail(401, "Not signed in");
@@ -46,6 +47,11 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
   if (!ext) return fail(400, `This recording format is not supported (${audio.type || "unknown"}).`);
   if (!Number.isInteger(recordingMs) || recordingMs < 1 || recordingMs > MAX_RECORDING_MS) {
     return fail(400, "The recording length is missing or invalid.");
+  }
+  const speechStartRaw = form?.get("speech_start_ms");
+  const speechStartMs = speechStartRaw === null || speechStartRaw === undefined ? null : Number(speechStartRaw);
+  if (speechStartMs !== null && (!Number.isInteger(speechStartMs) || speechStartMs < 0 || speechStartMs > recordingMs)) {
+    return fail(400, "The speech start time is invalid.");
   }
 
   // Store first, so the audio is kept even if transcription fails (F6 keeps "what was captured").
@@ -80,8 +86,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
     return fail(422, "We couldn't hear an answer. Please answer again.", "nothing_transcribed");
   }
 
-  // Decision (a): second 0 of the audio is the end of the question.
-  const timeToStartMs = Math.min(recordingMs, Math.round(firstWordStart(stt.words) * 1000));
+  // Decision (a): second 0 of the audio is the end of the question. Time to start comes from the browser's mic
+  // level (whisper places a first "um" up to ~2 s late); if the browser heard no speech, whisper's first word.
+  const timeToStartMs =
+    speechStartMs ?? Math.min(recordingMs, Math.round(firstWordStart(stt.words) * 1000));
   const answerLengthMs = recordingMs - timeToStartMs;
   if (Math.abs(stt.durationSec * 1000 - recordingMs) > 3000) {
     console.warn(`Turn ${turn.id}: browser says ${recordingMs} ms, audio file says ${stt.durationSec} s`);
