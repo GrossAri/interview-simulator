@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LIMIT_MS, useAnswerRecorder, WARN_MS, type MicResult, type Recording } from "./useAnswerRecorder";
 
-type Question = { turnId: string; position: number; total: number; questionText: string; answered: boolean };
+type Question = {
+  turnId: string;
+  position: number;
+  total: number;
+  questionText: string;
+  answered: boolean;
+  transcript: string | null; // the saved transcript, once the answer is saved
+};
+
+// The spoken question starts with no silence, and the first ~0.5 s was lost while the sound output woke up.
+// Playing through Web Audio keeps the output running from LEAD_IN_S before the first word.
+const LEAD_IN_S = 0.3;
 
 // loading: waiting for the question · fetchingAudio / speaking: the interviewer's voice · blocked: autoplay blocked
 // recording: the user is answering · uploading: saving the answer · saved: answer saved (F3.2 stops here)
@@ -44,8 +55,10 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(true);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const audioUrl = useRef<string | null>(null);
+  const [savedTranscript, setSavedTranscript] = useState<string | null>(null);
+  const audioCtx = useRef<AudioContext | null>(null);
+  const questionAudio = useRef<AudioBuffer | null>(null); // decoded once, replayed from memory
+  const source = useRef<AudioBufferSourceNode | null>(null); // the playback in progress
   const started = useRef(false);
   const pending = useRef<Recording | null>(null); // the recorded answer until it is saved
   const finishing = useRef(false); // Done and the 3:00 limit must not both finish the turn
@@ -54,11 +67,27 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
   const recorder = useAnswerRecorder(() => finishRef.current());
   const { prepareMic, start: startRecording, stop: stopRecording, release: releaseMic } = recorder;
 
+  const stopPlayback = useCallback(() => {
+    const src = source.current;
+    source.current = null; // set first, so its onended does not start a recording
+    try {
+      src?.stop();
+    } catch {}
+  }, []);
+
   const releaseAudio = useCallback(() => {
-    audio.current?.pause();
-    audio.current = null;
-    if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
-    audioUrl.current = null;
+    stopPlayback();
+    audioCtx.current?.close().catch(() => {});
+    audioCtx.current = null;
+    questionAudio.current = null;
+  }, [stopPlayback]);
+
+  const getAudioCtx = useCallback(() => {
+    if (!audioCtx.current) {
+      const w = window as unknown as { webkitAudioContext?: typeof AudioContext };
+      audioCtx.current = new (window.AudioContext ?? w.webkitAudioContext!)();
+    }
+    return audioCtx.current;
   }, []);
 
   // The question has finished playing: start recording at once (second 0 = end of the question).
@@ -73,23 +102,35 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     }
   }, [startRecording]);
 
+  // Play the question from the start. Recording starts when it ends (onended).
   const play = useCallback(async () => {
-    if (!audio.current) return;
-    try {
-      await audio.current.play();
-      setPhase("speaking");
-    } catch (e) {
-      // Safari and others block sound until the user clicks on this page.
-      if (e instanceof DOMException && e.name === "NotAllowedError") setPhase("blocked");
-      else {
-        setError("The question could not be played aloud.");
-        setPhase("error");
-      }
+    const buffer = questionAudio.current;
+    if (!buffer) return;
+    const ctx = getAudioCtx();
+    if (ctx.state !== "running") {
+      // Without a click on this page, some browsers keep sound off; resume() then never settles.
+      await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
     }
-  }, []);
+    if (ctx.state !== "running") {
+      setPhase("blocked");
+      return;
+    }
+    stopPlayback();
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.onended = () => {
+      if (source.current !== src) return; // stopped on purpose, not finished
+      source.current = null;
+      startAnswer();
+    };
+    source.current = src;
+    src.start(ctx.currentTime + LEAD_IN_S);
+    setPhase("speaking");
+  }, [getAudioCtx, startAnswer, stopPlayback]);
 
-  // Get the microphone first, then the spoken question. Fetched once as a blob and played from memory:
-  // pointing <audio src> at the route would let the browser make several (logged) TTS calls.
+  // Get the microphone first, then the spoken question. Fetched once and played from memory: every request
+  // to the speech route is a separate (logged) TTS call.
   const ask = useCallback(
     async (q: Question) => {
       setError(null);
@@ -100,8 +141,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
         return;
       }
       // Already fetched (Answer again, or Try again after a mic problem): replay from memory, no new TTS call.
-      if (audio.current) {
-        audio.current.currentTime = 0;
+      if (questionAudio.current) {
         await play();
         return;
       }
@@ -112,13 +152,16 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
         setPhase("error");
         return;
       }
-      audioUrl.current = URL.createObjectURL(await res.blob());
-      const el = new Audio(audioUrl.current);
-      el.onended = startAnswer;
-      audio.current = el;
+      try {
+        questionAudio.current = await getAudioCtx().decodeAudioData(await res.arrayBuffer());
+      } catch {
+        setError("The question could not be played aloud.");
+        setPhase("error");
+        return;
+      }
       await play();
     },
-    [play, prepareMic, startAnswer],
+    [getAudioCtx, play, prepareMic],
   );
 
   const load = useCallback(async () => {
@@ -133,6 +176,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     const q: Question = await res.json();
     setQuestion(q);
     if (q.answered) {
+      setSavedTranscript(q.transcript);
       setPhase("saved");
       return;
     }
@@ -168,9 +212,11 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       setPhase("uploadError");
       return;
     }
+    const body: { transcript?: string } | null = await res.json().catch(() => null);
     pending.current = null;
     releaseMic();
     releaseAudio();
+    setSavedTranscript(body?.transcript ?? null);
     setPhase("saved");
   }, [question, releaseMic, releaseAudio]);
 
@@ -305,9 +351,17 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       {phase === "uploading" && <p className="text-zinc-700 dark:text-zinc-200">Saving your answer…</p>}
 
       {phase === "saved" && (
-        <p className="font-medium text-green-700 dark:text-green-300" role="status">
-          Answer saved ✓
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="font-medium text-green-700 dark:text-green-300" role="status">
+            Answer saved ✓
+          </p>
+          {savedTranscript && (
+            <section className="rounded-lg border p-4" aria-label="Your saved answer">
+              <p className="text-sm text-zinc-500 dark:text-zinc-300">Your answer, as saved</p>
+              <p className="mt-2 whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">{savedTranscript}</p>
+            </section>
+          )}
+        </div>
       )}
 
       {phase === "repeat" && (
