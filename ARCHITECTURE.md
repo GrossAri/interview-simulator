@@ -12,15 +12,17 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 | `/interview/[id]` | Interview | owner |
 | `/report/[id]` | Report + rating (also opened from History) | owner, team |
 | `/history` | History | signed in |
-| `/team` | Team view, export, summary | team/instructor |
+| `/team` | Team view, export, summary (placeholder until F7; 404 for users) | team/instructor |
 
-`src/proxy.ts` (Next 16's name for middleware) sends any signed-out request that is not `/` or `/auth/*` to `/` (A1).
+`src/proxy.ts` (Next 16's name for middleware) sends any signed-out request to `/`, except `/` itself and `/auth/callback` (the Google return); signed-out `/api/*` gets 401 (A1). `/auth/signout` is a POST that needs a session, so it is not public.
+
+**Sign-in, notice, roles (F1).** Google → `/auth/callback` → `/setup`. Every signed-in screen calls `requireAccount()` (`src/lib/auth.ts`, via `SignedInShell`): it creates the `accounts` row if missing, sends the user to `/notice` until the notice is accepted (A4), and works out the role on **every request** from `INSTRUCTOR_EMAILS` / `TEAM_EMAILS` (A5, A6), so editing a list in Vercel takes effect without code or a new sign-in. The saved `role` column is only a copy. `/notice`'s "I accept" is a server action that takes the user id from the session, never the form. Team and Instructor are both "staff" (`isStaff`).
 
 ## API routes (planned; filled in per feature)
 `/auth/callback` (Google OAuth return) · `/api/interviews` (start, cap check) · `/api/turns` (upload answer audio, transcribe, next question) · `/api/tts` · `/api/report` (analyze, retry) · `/api/rating` · `/api/team/export`.
 
 ## Tables (planned, D1)
-`accounts` · `interviews` · `turns` · `reports` · `report_ratings` · `ai_calls`. Audio in a private Storage bucket `answers/`. Row Level Security: a user reaches only rows and files they own; team/instructor role reads all (P1, P2).
+`accounts` (done in F1: `supabase/migrations/001_accounts.sql`; users can only read their own row, the server writes it with the service role key) · `interviews` · `turns` · `reports` · `report_ratings` · `ai_calls`. Audio in a private Storage bucket `answers/`. Row Level Security: a user reaches only rows and files they own; team/instructor role reads all (P1, P2).
 
 ## How a turn flows
 1. Server writes the question text to `turns`, OpenAI TTS speaks it; the browser plays it and shows the text.
