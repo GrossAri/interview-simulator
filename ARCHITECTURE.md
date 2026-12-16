@@ -21,8 +21,23 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 ## API routes (planned; filled in per feature)
 `/auth/callback` (Google OAuth return) · `/api/interviews` (start, cap check) · `/api/turns` (upload answer audio, transcribe, next question) · `/api/tts` · `/api/report` (analyze, retry) · `/api/rating` · `/api/team/export`.
 
-## Tables (planned, D1)
-`accounts` (done in F1: `supabase/migrations/001_accounts.sql`; users can only read their own row, the server writes it with the service role key) · `interviews` · `turns` · `reports` · `report_ratings` · `ai_calls`. Audio in a private Storage bucket `answers/`. Row Level Security: a user reaches only rows and files they own; team/instructor role reads all (P1, P2).
+## Tables and audio (D1, F2)
+Migrations in `supabase/migrations/`, run in order in Supabase > SQL Editor: `001_accounts.sql` (F1), `002_interviews.sql`, `003_audio_storage.sql`.
+
+| Table | Holds |
+| --- | --- |
+| `accounts` | Google identity, email, name, role (copy), first sign-in, notice accepted |
+| `interviews` | owner, target role, length (`short`/`standard`), status (`in_progress`, `completed`, `ended_early`, `failed`), start/end, `deleted_by_user_at` |
+| `turns` | interview, position, kind (`question`/`follow_up`), question text, transcript, STT word timestamps, audio path, recording ms, time to start ms, answer length ms |
+| `reports` | interview, per-answer notes with the four measures and flags (jsonb), exactly 3 top fixes (jsonb), prompt version, model. Several per interview allowed; newest shown. A failed analysis writes no row. |
+| `report_ratings` | one per report: rater, score 1–5, comment |
+| `ai_calls` | interview, turn, step (`question`, `follow_up`, `transcription`, `speech`, `report`), prompt version, model, input, output, response ms, cost USD, error |
+
+- **Reads** go through RLS. A user reads their own rows only while the interview is not deleted by them (H3, P1); staff read everything, deleted included (T1). `ai_calls` is staff-only. Staff = `public.is_staff()`, which reads `accounts.role` (kept in step with the env lists by `getAccount()` on every request).
+- **Writes are server-only** (service role, `createAdminClient()`), after `requireAccount()` checks ownership. Users have only `select` grants; grants and policies are written out in the migrations, not left to Supabase defaults.
+- **Nothing is erased**: no cascading deletes; user delete sets `deleted_by_user_at`. Deleting a Supabase auth user who has interviews fails on purpose.
+- **Audio**: private bucket `answers`, path `<owner_id>/<interview_id>/<turn_id>.<ext>`, 25 MB max, audio types only. Uploads by the server only. Playback by short-lived signed URL made with the user's own session, so storage RLS (owner while not deleted, or staff) decides (P1, P2).
+- **D2**: turns keep question text, transcript, word timestamps and timings; reports keep prompt version and model; `ai_calls` keep full input and output. Enough to rerun the analyzer offline and compare reports.
 
 ## How a turn flows
 1. Server writes the question text to `turns`, OpenAI TTS speaks it; the browser plays it and shows the text.
