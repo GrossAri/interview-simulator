@@ -1,18 +1,20 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requireAccount } from "@/lib/auth";
 
-// Top bar for signed-in screens.
+// Top bar for signed-in screens. Also the gate: signed out -> sign-in page, notice not accepted -> /notice.
 export default async function SignedInShell({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const email = data?.claims?.email as string | undefined;
+  const account = await requireAccount();
   return (
     <div className="flex flex-1 flex-col">
       <header className="flex items-center gap-4 border-b px-6 py-3 text-sm">
         <span className="font-semibold">Interview Simulator</span>
         <Link href="/setup">Setup</Link>
         <Link href="/history">History</Link>
-        <span className="ml-auto text-zinc-500">{email}</span>
+        {account.isStaff && <Link href="/team">Team view</Link>}
+        <span className="ml-auto text-zinc-500">
+          {account.email}
+          {account.isStaff && ` (${account.role})`}
+        </span>
         <form action="/auth/signout" method="post">
           <button className="underline">Sign out</button>
         </form>
