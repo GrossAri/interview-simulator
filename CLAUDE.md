@@ -45,8 +45,11 @@ Each session is reviewed in a Cowork thread named "Review <session name>".
 
 Every session:
 1. Confirm the session name, branch and goal from the starter prompt.
-   Work only on that branch. One GitHub issue and one PR per branch; the PR
-   opens in the branch's last session. SETUP sessions that are audits
+   Work only on that branch. One GitHub issue per feature and one PR per
+   branch; the PR opens in the branch's last session. A big feature may be
+   split into numbered slice branches feat/NN-topic-M (each made from main
+   after the previous slice merges), one PR each: slice PRs say "Refs #N",
+   only the last slice's PR says "Closes #N". SETUP sessions that are audits
    change no files.
 2. Plan first (plan mode): files to touch, spec IDs covered, how to test by
    hand. Wait for OK before coding.
