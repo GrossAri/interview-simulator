@@ -13,7 +13,7 @@ Status: not run · pass · fail. Update a row every time a check is run.
 | 7 | End after one answer → report for that one answer | I7 | not run | | | |
 | 8 | Sign out/in, open from History → transcript, audio, report unchanged | H1, H2, D1 | not run | | | F2: tables and private `answers` bucket in place (run migrations 002, 003); needs F3–F5. |
 | 9 | Fourth interview same day → Start disabled, shows reset time | A3 | not run | | | Day = America/New_York |
-| 10 | Second user opens first user's interview address → no content | P1 | not run | | | F2: RLS limits rows and audio to owner/staff; RLS test script in the F2.1 handoff. Needs the interview screens. |
+| 10 | Second user opens first user's interview address → no content | P1 | not run | | | F2: RLS limits rows and audio to owner/staff. supabase/rls_check.sql passed on live Supabase Dec 16 (Ari). Needs the interview screens. |
 | 11 | Team account → Team view shows both users + AI call logs, export downloads | T1, T2 | not run | | | |
 | 12 | Block mic, try to start → instructions shown, does not start | Failure cases | not run | | | |
 | 13 | Delete interview → gone from History, in Team view marked deleted | H3, T1 | not run | | | F2: `interviews.deleted_by_user_at` hides it from the owner via RLS, staff still read it. Needs F5 and F7. |
