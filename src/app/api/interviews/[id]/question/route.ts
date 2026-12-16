@@ -28,6 +28,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
       total,
       questionText: t.question_text,
       answered: t.transcript !== null, // a reload after the answer is saved must not ask it again
+      transcript: t.transcript,
     });
 
   const existing = await firstTurn(id);

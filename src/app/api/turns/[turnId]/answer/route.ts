@@ -106,7 +106,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
   if (saveError) return fail(500, `Your answer could not be saved: ${saveError.message}`);
   if (!saved) return fail(409, "This answer is already saved.");
 
-  return Response.json({ saved: true });
+  return Response.json({ saved: true, transcript: stt.text });
 }
 
 function firstWordStart(words: Word[]): number {
