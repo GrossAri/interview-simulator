@@ -6,10 +6,10 @@ Status: not run · pass · fail. Update a row every time a check is run.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Signed out, open Setup and History directly → sign-in page, no content | A1 | not run | | | Local dev Dec 15 (Claude, curl): /setup, /history, /notice, /team → 307 to /; /api/* → 401. Run on live after merge. |
 | 2 | New Google account → notice must be accepted before Setup | A2, A4 | not run | | | Needs accounts table (run supabase/migrations/001_accounts.sql) and a never-seen Google account. |
-| 3 | 15 s silence mid-answer → turn does not end, transcript has both parts | I2 | not run | | | |
+| 3 | 15 s silence mid-answer → turn does not end, transcript has both parts | I2 | not run | | | F3.2: turn ends only on Done or 3:00; nothing listens for silence; live transcript restarts after silence. Not hand-tested yet. |
 | 4 | Mention a name/number → follow-up refers to it | I3 | not run | | | |
 | 5 | Finish Short interview → report in 60 s: note+quote per answer, 4 measures, exactly 3 fixes | F1–F4 | not run | | | |
-| 6 | Say "um" five times → filler count 4, 5 or 6 | F3 | not run | | | Depends on STT decision (b) in ARCHITECTURE.md |
+| 6 | Say "um" five times → filler count 4, 5 or 6 | F3 | not run | | | Depends on STT decision (b) in ARCHITECTURE.md. F3.2: whisper-1 with filler prompt `stt-fillers.v1` built; "um" x5 hand test on localhost not run yet. Needs F4 for the count. |
 | 7 | End after one answer → report for that one answer | I7 | not run | | | |
 | 8 | Sign out/in, open from History → transcript, audio, report unchanged | H1, H2, D1 | not run | | | F2: tables and private `answers` bucket in place (run migrations 002, 003); needs F3–F5. |
 | 9 | Fourth interview same day → Start disabled, shows reset time | A3 | not run | | | Day = America/New_York |
