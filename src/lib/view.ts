@@ -1,5 +1,7 @@
 import "server-only";
-import { isUuid, type Status } from "./interviews";
+import { isUuid, type Interview } from "./interviews";
+
+type Status = Interview["status"];
 import type { AnswerNote, Fix } from "./report";
 import { createClient } from "./supabase/server";
 
@@ -143,8 +145,8 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export const STATUS_STYLE: Record<Status, string> = {
-  in_progress: "bg-blue-50 text-blue-800 border-blue-200",
-  completed: "bg-green-50 text-green-800 border-green-200",
-  ended_early: "bg-amber-50 text-amber-800 border-amber-200",
-  failed: "bg-red-50 text-red-800 border-red-200",
+  in_progress: "bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-700",
+  completed: "bg-green-50 dark:bg-green-950 text-green-800 dark:text-green-300 border-green-200 dark:border-green-700",
+  ended_early: "bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-700",
+  failed: "bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-300 border-red-200",
 };

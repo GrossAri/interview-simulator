@@ -400,10 +400,13 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
           {endedStatus === "completed" ? "Interview complete" : "Interview ended early"}
         </h2>
         <p className="mt-2 text-zinc-700 dark:text-zinc-200">
-          Your saved answers are kept. The feedback report is not available yet.
+          Your saved answers are kept. Your feedback report is written now; it usually takes under a minute.
         </p>
-        <Link href="/history" className="mt-4 inline-block underline">
-          Go to History
+        <Link
+          href={`/report/${interviewId}`}
+          className="mt-4 inline-block rounded-md bg-black px-5 py-2 font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+        >
+          See your report
         </Link>
       </section>
     );

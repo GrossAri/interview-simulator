@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/auth";
 import { getOwnInterview, QUESTION_COUNT } from "@/lib/interviews";
@@ -23,7 +24,10 @@ export default async function Interview({ params }: PageProps<"/interview/[id]">
         <InterviewClient interviewId={interview.id} />
       ) : (
         <p className="mt-6 text-zinc-800 dark:text-zinc-100">
-          This interview has ended ({ENDED[interview.status] ?? interview.status}). Your saved answers are kept.
+          This interview has ended ({ENDED[interview.status] ?? interview.status}). Your saved answers are kept.{" "}
+          <Link href={`/report/${interview.id}`} className="underline">
+            Open the report
+          </Link>
         </p>
       )}
     </SignedInShell>
