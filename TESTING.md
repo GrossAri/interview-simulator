@@ -2,6 +2,8 @@
 
 Status: not run · pass · fail. Update a row every time a check is run.
 
+Automated (no browser or mic): `npm test` runs `tests/` with Vitest. Covers the answer route: 401 signed out / notice not accepted, 404 for another user's or a deleted interview, 400 bad uploads, 409 already saved or ended, 422 nothing transcribed (no save), 502 storage or AI failure, and time to start / answer length (browser value, whisper fallback). 23 passing Dec 17 (Claude). These do not replace the acceptance checks below.
+
 | # | Check | Covers | Status | Date | Tested by | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Signed out, open Setup and History directly → sign-in page, no content | A1 | not run | | | Local dev Dec 15 (Claude, curl): /setup, /history, /notice, /team → 307 to /; /api/* → 401. Run on live after merge. |
