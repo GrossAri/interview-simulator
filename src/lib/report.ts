@@ -1,14 +1,16 @@
 import "server-only";
-import { ANALYZER_MODEL, generateJson } from "./ai";
+import { generateText, INTERVIEWER_MODEL } from "./ai";
 import { formatDuration, measure, type Measures, type Word } from "./measures";
 import { createAdminClient } from "./supabase/admin";
 
 // The analyzer (F1–F4, D2). One AI call reads every answer and writes the notes, quotes, rambling verdicts
 // and the top 3 fixes; the other measures are computed in code (measures.ts). Every quote is checked
 // against the transcript before the report is saved, so the report never shows words the user did not say.
+// If the call fails or its output does not pass the checks, nothing is saved and the screen offers Retry.
 
 export const ANALYZER_PROMPT = "analyzer.v1";
-const TIMEOUT_MS = 25_000; // x2 attempts stays inside F1's 60 seconds
+export const ANALYZER_MODEL = INTERVIEWER_MODEL; // the model generateText uses
+const TIMEOUT_MS = 45_000; // inside F1's 60 seconds and the route's maxDuration
 
 export type AnsweredTurn = {
   id: string;
@@ -115,26 +117,31 @@ const normalize = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+// Words too common to show that two sentences say the same thing.
+const STOP = new Set(
+  "the a an and or but so to of in on at for with from by as is was were be been are it its it's this that these those i me my we our you your he she they them their um uh like just".split(" "),
+);
+const contentWords = (s: string) => normalize(s).split(" ").filter((w) => w && !STOP.has(w) && (w.length > 2 || /\d/.test(w)));
+
 // Returns a quote that really is in the transcript: the model's quote if it matches (ignoring case and
-// punctuation), otherwise the transcript sentence that best matches it. null if nothing matches well.
+// punctuation), otherwise the transcript sentence that shares most of its meaningful words (at least 60% and 2).
+// null if nothing matches well: the quote is then treated as invented.
 export function verifyQuote(quote: string, transcript: string): string | null {
   const q = normalize(quote);
   if (!q) return null;
   if (normalize(transcript).includes(q)) return quote.trim();
-  const qWords = new Set(q.split(" "));
+  const qWords = new Set(contentWords(quote));
+  if (qWords.size < 2) return null;
   const sentences = transcript.match(/[^.!?]+[.!?]*/g) ?? [transcript];
-  let best: { text: string; score: number } = { text: "", score: 0 };
+  let best = { text: "", hits: 0 };
   for (const s of sentences) {
-    const words = normalize(s).split(" ").filter(Boolean);
-    if (!words.length) continue;
-    const hits = words.filter((w) => qWords.has(w)).length;
-    const score = hits / Math.max(qWords.size, 1);
-    if (score > best.score) best = { text: s.trim(), score };
+    const hits = new Set(contentWords(s).filter((w) => qWords.has(w))).size;
+    if (hits > best.hits) best = { text: s.trim(), hits };
   }
-  return best.score >= 0.4 ? best.text : null;
+  return best.hits >= 2 && best.hits / qWords.size >= 0.6 ? best.text : null;
 }
 
-function validate(value: unknown, answers: AnsweredTurn[], measures: Measures[]): { notes: AnswerNote[]; fixes: Fix[] } {
+export function validate(value: unknown, answers: AnsweredTurn[], measures: Measures[]): { notes: AnswerNote[]; fixes: Fix[] } {
   const out = value as ModelOutput;
   if (!Array.isArray(out?.answers) || !Array.isArray(out?.top_fixes)) throw new Error("Missing answers or top_fixes.");
   if (out.top_fixes.length !== 3) throw new Error(`Expected exactly 3 fixes, got ${out.top_fixes.length}.`);
@@ -170,19 +177,20 @@ function validate(value: unknown, answers: AnsweredTurn[], measures: Measures[])
 }
 
 // Runs the analyzer on the answered turns and saves a new report row. Returns its id.
-// Throws if the AI fails twice or the report cannot be saved (the Report screen then offers Retry).
+// Throws if the AI call fails, its output fails the checks, or the report cannot be saved (the screen offers Retry).
 export async function produceReport(interview: { id: string; target_role: string | null }, answers: AnsweredTurn[]) {
   const measures = answers.map(measure);
-  const { value } = await generateJson({
+  const { text } = await generateText({
     step: "report",
     promptVersion: ANALYZER_PROMPT,
     interviewId: interview.id,
     input: buildInput(interview.target_role, answers, measures),
-    schemaName: "interview_report",
-    schema: SCHEMA,
-    validate: (v) => validate(v, answers, measures),
+    jsonSchema: { name: "interview_report", schema: SCHEMA },
+    reasoningEffort: "low",
     timeoutMs: TIMEOUT_MS,
   });
+  // The model's raw output is already in ai_calls (D2), so a rejected answer can be inspected there.
+  const value = validate(JSON.parse(text), answers, measures);
   const { data, error } = await createAdminClient()
     .from("reports")
     .insert({

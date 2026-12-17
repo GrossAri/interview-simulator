@@ -41,7 +41,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
     .from("turns")
     .select("id, position, kind, question_text, transcript, words, answer_length_ms, time_to_start_ms")
     .eq("interview_id", id)
-    .not("answered_at", "is", null)
+    .not("transcript", "is", null) // unanswered turns (for example one made just before End) are skipped
     .order("position");
   if (turnsError) return Response.json({ error: `Could not load the answers: ${turnsError.message}` }, { status: 500 });
   const answers = (turns ?? []).filter((t) => t.transcript?.trim()) as AnsweredTurn[];
@@ -57,8 +57,8 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
     return Response.json(
       {
         error:
-          "The report could not be produced (the AI service failed twice). Your interview and answers are saved. " +
-          "Click Retry to try again.",
+          "The report could not be produced (the AI service failed or gave an unusable answer). " +
+          "Your interview and answers are saved. Click Retry to try again.",
       },
       { status: 502 },
     );

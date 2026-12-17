@@ -92,6 +92,9 @@ export async function generateText(opts: {
   interviewId: string;
   turnId?: string | null;
   jsonSchema?: { name: string; schema: Record<string, unknown> };
+  // The analyzer (F4) asks for a little reasoning and more time than the interviewer's quick turns.
+  reasoningEffort?: "none" | "low";
+  timeoutMs?: number;
 }): Promise<{ text: string; logId: string }> {
   const instructions = await loadPrompt(opts.promptVersion);
   const { result, logId } = await logged(
@@ -101,20 +104,28 @@ export async function generateText(opts: {
       interviewId: opts.interviewId,
       turnId: opts.turnId,
       promptVersion: opts.promptVersion,
-      input: { instructions, input: opts.input, json_schema: opts.jsonSchema ?? null },
-    },
-    async () => {
-      const res = await openai.responses.create({
-        model: INTERVIEWER_MODEL,
+      input: {
         instructions,
         input: opts.input,
-        reasoning: { effort: "none" }, // lowest effort: speed matters for I4
-        ...(opts.jsonSchema && {
-          text: {
-            format: { type: "json_schema", name: opts.jsonSchema.name, schema: opts.jsonSchema.schema, strict: true },
-          },
-        }),
-      });
+        json_schema: opts.jsonSchema ?? null,
+        reasoning_effort: opts.reasoningEffort ?? "none",
+      },
+    },
+    async () => {
+      const res = await openai.responses.create(
+        {
+          model: INTERVIEWER_MODEL,
+          instructions,
+          input: opts.input,
+          reasoning: { effort: opts.reasoningEffort ?? "none" }, // "none" by default: speed matters for I4
+          ...(opts.jsonSchema && {
+            text: {
+              format: { type: "json_schema", name: opts.jsonSchema.name, schema: opts.jsonSchema.schema, strict: true },
+            },
+          }),
+        },
+        opts.timeoutMs ? { timeout: opts.timeoutMs } : undefined,
+      );
       const text = res.output_text.trim();
       if (!text) throw new Error("The model returned an empty answer.");
       const price = PRICES[INTERVIEWER_MODEL];
