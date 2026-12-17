@@ -1,12 +1,27 @@
+import { requireAccount } from "@/lib/auth";
+import { capStatus, DAILY_CAP } from "@/lib/cap";
+import { endStaleInterviews } from "@/lib/lifecycle";
 import SignedInShell from "../SignedInShell";
 import SetupForm from "./SetupForm";
 
-// Setup (S1–S4): type, optional target role, length, microphone check. The daily cap is added in F5 (A3).
-export default function Setup() {
+const ET_TIME = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeStyle: "short" });
+
+// Setup (S1–S4): type, optional target role, length, microphone check, and interviews left today (A3).
+export default async function Setup() {
+  const account = await requireAccount();
+  await endStaleInterviews(account.id);
+  const cap = await capStatus(account);
+  const blocked = !cap.exempt && cap.left === 0 ? `Resets at ${ET_TIME.format(new Date(cap.resetsAt))} ET` : null;
+
   return (
     <SignedInShell>
       <h1 className="text-2xl font-semibold">Set up your interview</h1>
-      <SetupForm />
+      <p className="mt-2 text-zinc-600 dark:text-zinc-300">
+        {cap.exempt
+          ? "Team and instructor accounts have no daily limit."
+          : `You have ${cap.left} of ${DAILY_CAP} interviews left today.`}
+      </p>
+      <SetupForm capReached={blocked} />
     </SignedInShell>
   );
 }

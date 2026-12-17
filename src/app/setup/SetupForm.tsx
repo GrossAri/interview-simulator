@@ -38,7 +38,8 @@ type Mic =
 const SPEECH_RMS = 0.02; // above this counts as voice
 const HEARD_MS = 500; // this much voice proves the mic works (S4)
 
-export default function SetupForm() {
+// capReached: null, or the reset time when today's limit is used up (A3).
+export default function SetupForm({ capReached }: { capReached: string | null }) {
   // undefined on the server and during hydration; null = supported; string = why not.
   const problem = useSyncExternalStore<string | null | undefined>(noSubscribe, browserProblem, () => undefined);
 
@@ -112,7 +113,7 @@ export default function SetupForm() {
   }
 
   const supported = problem === null;
-  const canStart = supported && mic.state === "heard" && !pending;
+  const canStart = supported && mic.state === "heard" && !pending && !capReached;
 
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-6">
@@ -126,12 +127,12 @@ export default function SetupForm() {
 
       <fieldset>
         <legend className="font-medium">Interview type</legend>
-        <p className="mt-1 text-zinc-700">Behavioral</p>
+        <p className="mt-1 text-zinc-700 dark:text-zinc-200">Behavioral</p>
       </fieldset>
 
       <label className="flex flex-col gap-1">
         <span className="font-medium">
-          Target role <span className="font-normal text-zinc-500">(optional)</span>
+          Target role <span className="font-normal text-zinc-500 dark:text-zinc-300">(optional)</span>
         </span>
         <input
           name="target_role"
@@ -155,7 +156,7 @@ export default function SetupForm() {
 
       <fieldset className="flex flex-col gap-3">
         <legend className="font-medium">Microphone check</legend>
-        <p className="text-zinc-600">Click the button, allow the microphone, and say a few words.</p>
+        <p className="text-zinc-600 dark:text-zinc-300">Click the button, allow the microphone, and say a few words.</p>
         <div className="flex items-center gap-4">
           <button
             type="button"
@@ -176,8 +177,8 @@ export default function SetupForm() {
             <div className="h-full bg-green-600" style={{ width: `${level * 100}%` }} />
           </div>
         </div>
-        {mic.state === "asking" && <p className="text-zinc-600">Waiting for you to allow the microphone…</p>}
-        {mic.state === "listening" && <p className="text-zinc-600">Listening… say a few words.</p>}
+        {mic.state === "asking" && <p className="text-zinc-600 dark:text-zinc-300">Waiting for you to allow the microphone…</p>}
+        {mic.state === "listening" && <p className="text-zinc-600 dark:text-zinc-300">Listening… say a few words.</p>}
         {mic.state === "heard" && <p className="font-medium text-green-700">We can hear you ✓</p>}
         {mic.state === "blocked" && (
           <div role="alert" className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900">
@@ -199,19 +200,19 @@ export default function SetupForm() {
           </div>
         )}
         {mic.state === "missing" && (
-          <p role="alert" className="text-red-800">
+          <p role="alert" className="text-red-800 dark:text-red-300">
             No microphone was found. Plug one in (or turn it on), then click Test again.
           </p>
         )}
         {mic.state === "error" && (
-          <p role="alert" className="text-red-800">
+          <p role="alert" className="text-red-800 dark:text-red-300">
             The microphone check failed: {mic.message} Fix it, then click Test again.
           </p>
         )}
       </fieldset>
 
       {result?.error && (
-        <p role="alert" className="text-red-800">
+        <p role="alert" className="text-red-800 dark:text-red-300">
           {result.error}
         </p>
       )}
@@ -220,12 +221,17 @@ export default function SetupForm() {
         <button
           type="submit"
           disabled={!canStart}
-          className="rounded-md bg-black px-6 py-3 text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md bg-black dark:bg-white dark:text-black px-6 py-3 text-white hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {pending ? "Starting…" : "Start interview"}
         </button>
-        {!canStart && !pending && supported && (
-          <p className="mt-2 text-sm text-zinc-500">Start unlocks once the microphone check hears you.</p>
+        {capReached && (
+          <p role="alert" className="mt-2 text-sm font-medium text-red-800 dark:text-red-300">
+            You have used all of today&apos;s interviews. {capReached}.
+          </p>
+        )}
+        {!canStart && !pending && supported && !capReached && (
+          <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-300">Start unlocks once the microphone check hears you.</p>
         )}
       </div>
     </form>
