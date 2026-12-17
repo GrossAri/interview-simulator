@@ -90,3 +90,8 @@ Every AI call goes through one helper that writes an `ai_calls` row.
 - **Not AI**: a storage or connection error keeps the turn's Try again (the recording is kept in the browser). The report is different by the spec: nothing is saved and the Report screen offers Retry. The analyzer has 2 x 25 s.
 - **Connection lost / tab closed**: see F5 (abandoned interviews become ended early).
 
+## Voice analysis (extra, not in the v1 spec)
+- While the user answers, `useAnswerRecorder` runs a second mic meter for the whole answer (separate from the speech-start detector): about 20 readings a second; for each voiced reading the loudness in dB and the pitch by autocorrelation (`src/lib/voice.ts`, 70–400 Hz).
+- Only a summary is sent with the answer and saved in `turns.voice` (migration `005_turn_voice.sql`): typical pitch, pitch variation in semitones (under 1.5 = monotone), loudness variation. Saved after the answer, separately, so a missing column never costs an answer.
+- The report shows it under each answer labeled "Voice (extra)" and the analyzer gets it as a measure. Delivery extras from the word timestamps (pace, pauses of 3 s or more) are in `measures.ts`.
+

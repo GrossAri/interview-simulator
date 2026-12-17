@@ -280,6 +280,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     form.append("audio", rec.blob, `answer.${ext}`);
     form.append("recording_ms", String(rec.recordingMs));
     if (rec.speechStartMs !== null) form.append("speech_start_ms", String(rec.speechStartMs));
+    if (rec.voice) form.append("voice", JSON.stringify(rec.voice));
     const res = await fetch(`/api/turns/${q.turnId}/answer`, { method: "POST", body: form }).catch(() => null);
     if (!res) {
       fail("Connection lost while saving your answer. Check your internet connection.", () => uploadRef.current());

@@ -2,6 +2,7 @@ import { getAccount } from "@/lib/auth";
 import { transcribe, type Word } from "@/lib/ai";
 import { getOwnInterview, isUuid } from "@/lib/interviews";
 import { failInterview } from "@/lib/lifecycle";
+import { parseVoice } from "@/lib/voice";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -116,6 +117,14 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
     .maybeSingle();
   if (saveError) return fail(500, `Your answer could not be saved: ${saveError.message}`);
   if (!saved) return fail(409, "This answer is already saved.");
+
+  // Voice analysis (extra): saved on its own, so a missing column (migration 005 not run yet) or a malformed
+  // summary never costs the user their answer.
+  const voice = parseVoice(form?.get("voice"));
+  if (voice) {
+    const { error: voiceError } = await admin.from("turns").update({ voice }).eq("id", turn.id);
+    if (voiceError) console.warn("Voice summary not saved:", voiceError.message);
+  }
 
   return Response.json({ saved: true, transcript: stt.text });
 }

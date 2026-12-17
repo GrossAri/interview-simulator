@@ -11,6 +11,7 @@ import {
 } from "@/lib/measures";
 import type { AnswerNote } from "@/lib/report";
 import { formatDateET, loadInterviewView, STATUS_LABEL, STATUS_STYLE, type AiCall, type ViewTurn } from "@/lib/view";
+import { describeVoice, type VoiceSummary } from "@/lib/voice";
 import SignedInShell from "../../SignedInShell";
 import RatingForm from "./RatingForm";
 import ReportGenerator from "./ReportGenerator";
@@ -166,6 +167,7 @@ function AnswerCard({ turn, number, note }: { turn: ViewTurn; number: number | n
           <MeasureGrid m={note.measures} rambling={note.rambling} />
           <Star star={note.star} />
           <Delivery d={note.measures.delivery} />
+          {turn.voice && <Voice v={turn.voice} />}
         </div>
       )}
 
@@ -246,6 +248,25 @@ function Star({ star }: { star: AnswerNote["star"] }) {
         </span>
       ))}
     </div>
+  );
+}
+
+// Voice analysis (extra): pitch and loudness measured in the browser while the user answered.
+function Voice({ v }: { v: VoiceSummary }) {
+  const d = describeVoice(v);
+  if (!d.pitch && !d.loudness) return null;
+  return (
+    <p className={`text-sm ${d.monotone ? "text-amber-800 dark:text-amber-200" : "text-zinc-600 dark:text-zinc-300"}`}>
+      <span className="text-zinc-500 dark:text-zinc-300">Voice (extra):</span>{" "}
+      {d.pitch && (
+        <>
+          {d.pitch} ({v.pitchVariationSt} semitones around {v.pitchMedianHz} Hz)
+        </>
+      )}
+      {d.pitch && d.loudness && " · "}
+      {d.loudness}
+      {d.monotone && " · Try stressing key words and letting your voice rise and fall."}
+    </p>
   );
 }
 

@@ -2,6 +2,7 @@ import "server-only";
 import { generateText, INTERVIEWER_MODEL } from "./ai";
 import { formatDuration, measure, type Measures, type Word } from "./measures";
 import { createAdminClient } from "./supabase/admin";
+import { describeVoice, type VoiceSummary } from "./voice";
 
 // The analyzer (F1–F4, D2). One AI call reads every answer and writes the notes, quotes, rambling verdicts
 // and the top 3 fixes; the other measures are computed in code (measures.ts). Every quote is checked
@@ -21,6 +22,7 @@ export type AnsweredTurn = {
   words: Word[] | null;
   answer_length_ms: number | null;
   time_to_start_ms: number | null;
+  voice?: VoiceSummary | null; // extra: pitch and loudness measured in the browser
 };
 
 export type AnswerNote = {
@@ -103,11 +105,23 @@ function buildInput(targetRole: string | null, answers: AnsweredTurn[], measures
         `Question: ${t.question_text}`,
         `Transcript: ${t.transcript}`,
         `Measured: answer length ${formatDuration(m.answerLengthMs)}, time to start ${formatDuration(m.timeToStartMs)}, ` +
-          `filler words ${m.fillerCount} (${m.fillersPerMinute} per minute)`,
-      ].join("\n"),
+          `filler words ${m.fillerCount} (${m.fillersPerMinute} per minute)` +
+          (m.delivery.wordsPerMinute ? `, pace ${m.delivery.wordsPerMinute} words per minute` : "") +
+          (m.delivery.longPauses ? `, ${m.delivery.longPauses} pauses of 3 s or more` : ""),
+        voiceLine(t.voice),
+      ]
+        .filter(Boolean)
+        .join("\n"),
     );
   });
   return parts.join("\n\n");
+}
+
+function voiceLine(v: VoiceSummary | null | undefined): string {
+  if (!v) return "";
+  const d = describeVoice(v);
+  const parts = [d.pitch && `pitch: ${d.pitch} (${v.pitchVariationSt} semitones)`, d.loudness].filter(Boolean);
+  return parts.length ? `Voice (measured from the microphone): ${parts.join("; ")}` : "";
 }
 
 const normalize = (s: string) =>

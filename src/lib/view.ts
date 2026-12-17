@@ -4,6 +4,7 @@ import { isUuid, type Interview } from "./interviews";
 type Status = Interview["status"];
 import type { AnswerNote, Fix } from "./report";
 import { createClient } from "./supabase/server";
+import type { VoiceSummary } from "./voice";
 
 // Everything the Report screen shows for one interview (H2, T1): read with the viewer's own session, so RLS
 // decides: the owner while not deleted, or staff (P1). Audio plays through short-lived signed URLs that are
@@ -19,6 +20,7 @@ export type ViewTurn = {
   answer_length_ms: number | null;
   time_to_start_ms: number | null;
   answered_at: string | null;
+  voice?: VoiceSummary | null; // extra; absent until migration 005 is run
   audioUrl: string | null;
 };
 
@@ -77,7 +79,7 @@ export async function loadInterviewView(id: string, opts: { withAiCalls: boolean
   const [turnsRes, reportsRes, callsRes] = await Promise.all([
     supabase
       .from("turns")
-      .select("id, position, kind, question_text, transcript, audio_path, answer_length_ms, time_to_start_ms, answered_at")
+      .select("*") // "*" so the optional voice column (extra) is read when it exists
       .eq("interview_id", id)
       .order("position"),
     supabase

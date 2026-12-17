@@ -39,7 +39,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
 
   const { data: turns, error: turnsError } = await supabase
     .from("turns")
-    .select("id, position, kind, question_text, transcript, words, answer_length_ms, time_to_start_ms")
+    .select("*") // "*" so the optional voice column (extra) is read when it exists
     .eq("interview_id", id)
     .not("transcript", "is", null) // unanswered turns (for example one made just before End) are skipped
     .order("position");
