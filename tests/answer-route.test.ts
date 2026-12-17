@@ -181,6 +181,10 @@ describe("nothing transcribed (422)", () => {
     ["empty text", "", []],
     ["no words", "Hello.", []],
     ["whisper echoing its prompt", PROMPT, WORDS],
+    // Seen on the live site: a silent answer came back as ellipses, with "words" for them.
+    ["only ellipses", "… …", [{ word: "…", start: 0, end: 1 }, { word: "…", start: 1, end: 2 }]],
+    ["only dots", "...", [{ word: "...", start: 0, end: 1 }]],
+    ["dots and spaces", ". .", [{ word: ".", start: 0, end: 1 }, { word: ".", start: 1, end: 2 }]],
   ])("%s: asks to repeat and saves no answer", async (_label, text, words) => {
     stt(text as string, words as typeof WORDS);
     const res = await post({ speech_start_ms: "5000" });
