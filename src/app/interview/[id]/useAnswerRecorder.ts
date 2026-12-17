@@ -15,7 +15,13 @@ const BITS_PER_SECOND = 64_000; // 3 minutes is about 1.4 MB, well under Vercel'
 
 export type MicResult = "ok" | "blocked" | "missing" | "error";
 // speechStartMs: when the user started speaking, ms after recording started; null if no speech was detected.
-export type Recording = { blob: Blob; recordingMs: number; speechStartMs: number | null };
+// speechDetected: did the mic level show speech? null when the level could not be measured (then unknown).
+export type Recording = {
+  blob: Blob;
+  recordingMs: number;
+  speechStartMs: number | null;
+  speechDetected: boolean | null;
+};
 
 // Time to start (ARCHITECTURE.md decision a): the first moment the mic level stays above SPEECH_RMS for
 // SPEECH_HOLD_MS. Same threshold as the Setup mic check. A single click or bump is shorter than that.
@@ -60,6 +66,7 @@ export function useAnswerRecorder(onLimit: () => void) {
   const timer = useRef<number | null>(null);
   const level = useRef<{ ctx: AudioContext; interval: number } | null>(null); // the speech-start detector
   const speechStartMs = useRef<number | null>(null);
+  const levelRan = useRef(false); // the level was measured at least once during this answer
   const recognition = useRef<Recognition | null>(null);
   const listening = useRef(false); // true while the live transcript should keep running
   const onLimitRef = useRef(onLimit);
@@ -160,6 +167,7 @@ export function useAnswerRecorder(onLimit: () => void) {
   const startLevel = useCallback((mic: MediaStream) => {
     stopLevel();
     speechStartMs.current = null;
+    levelRan.current = false;
     try {
       const w = window as unknown as { webkitAudioContext?: typeof AudioContext };
       const ctx = new (window.AudioContext ?? w.webkitAudioContext!)();
@@ -171,6 +179,7 @@ export function useAnswerRecorder(onLimit: () => void) {
       let runStart: number | null = null; // ms after recording start when the current loud run began
       const interval = window.setInterval(() => {
         if (ctx.state !== "running") return;
+        levelRan.current = true;
         analyser.getFloatTimeDomainData(samples);
         let sum = 0;
         for (const x of samples) sum += x * x;
@@ -233,13 +242,14 @@ export function useAnswerRecorder(onLimit: () => void) {
     stopLevel();
     stopLive();
     const speechStart = speechStartMs.current;
+    const speechDetected = levelRan.current ? speechStart !== null : null;
     recorder.current = null;
     if (!rec || rec.state === "inactive") return Promise.reject(new Error("The recording had already stopped."));
     return new Promise((resolve, reject) => {
       rec.onstop = () => {
         const blob = new Blob(chunks.current, { type: rec.mimeType || chunks.current[0]?.type || "audio/webm" });
         if (blob.size === 0) reject(new Error("The recording is empty."));
-        else resolve({ blob, recordingMs, speechStartMs: speechStart });
+        else resolve({ blob, recordingMs, speechStartMs: speechStart, speechDetected });
       };
       rec.onerror = () => reject(new Error("The recording failed."));
       rec.stop();
