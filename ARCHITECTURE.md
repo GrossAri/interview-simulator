@@ -12,7 +12,7 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 | `/interview/[id]` | Interview | owner |
 | `/report/[id]` | Report: 3 fixes, per-answer note + quote + four measures, transcript and audio; rating; Retry (F4) | owner, staff |
 | `/history` | History | signed in |
-| `/team` | Team view, export, summary (placeholder until F7; 404 for users) | team/instructor |
+| `/team` | Team view (F7): summary, every user's interviews (deleted and failed included, marked), each opens the report with its AI call log; JSON export (404 for users) | team/instructor |
 
 `src/proxy.ts` (Next 16's name for middleware) sends any signed-out request to `/`, except `/` itself and `/auth/callback` (the Google return); signed-out `/api/*` gets 401 (A1). `/auth/signout` is a POST that needs a session, so it is not public.
 
@@ -21,7 +21,7 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 ## API routes
 Built: `POST /api/interviews/[id]/question` (the current turn: returns an unanswered turn as is, so a reload never asks something new; once it is answered, makes the next one, or marks the interview `completed` and returns `{ done, status }`) · `GET /api/turns/[turnId]/speech` (the turn's question as mp3, one TTS call per request; the browser fetches it once per turn and plays the blob) · `POST /api/turns/[turnId]/answer` (multipart `audio` + `recording_ms` + optional `speech_start_ms`; stores, transcribes and saves one answer; 422 `nothing_transcribed` if nothing was heard; 409 if already saved) · `POST /api/interviews/[id]/end` (End interview: `in_progress` → `ended_early`; idempotent, never changes `completed`) · `POST /api/turns/[turnId]/response-time` (`{ response_ms }`, I4, saved once).
 Start is a server action (`src/app/setup/actions.ts`), not a route. Every route checks the session and the notice, then `getOwnInterview()` (`src/lib/interviews.ts`): owner only, not deleted, otherwise 404 (P1).
-F4: `POST /api/interviews/[id]/report` runs the analyzer for an ended interview, or returns the newest report; the Retry button calls it again. The rating is a server action (`src/app/report/[id]/actions.ts`, owner only, one per report, a new one replaces it). Planned: `/api/team/export`.
+F4: `POST /api/interviews/[id]/report` runs the analyzer for an ended interview, or returns the newest report; the Retry button calls it again. The rating is a server action (`src/app/report/[id]/actions.ts`, owner only, one per report, a new one replaces it). F7: `GET /api/team/export` (staff only) downloads every interview as one JSON file: account, turns (transcript, word timestamps, timings, `has_audio` instead of audio), reports with ratings, and the full AI call log (T2, D2). Team view and export read through RLS in pages of 1000 rows (`src/lib/team.ts`).
 
 ## Tables and audio (D1, F2)
 Migrations in `supabase/migrations/`, run in order in Supabase > SQL Editor: `001_accounts.sql` (F1), `002_interviews.sql`, `003_audio_storage.sql`, `004_turn_response_ms.sql` (F3.3).
