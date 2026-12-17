@@ -1,7 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import OpenAI from "openai";
+import OpenAI, { toFile } from "openai";
 import { createAdminClient } from "./supabase/admin";
 
 // The single AI helper (D2). Every AI call goes through logged(), which writes one ai_calls row per call,
@@ -11,10 +11,17 @@ import { createAdminClient } from "./supabase/admin";
 export const INTERVIEWER_MODEL = "gpt-6.1-terra"; // Responses API, $1 / $5 per 1M input / output tokens
 export const TTS_MODEL = "tts-1"; // /v1/audio/speech, $15 per 1M characters (shuts down Jan 6 2027)
 export const TTS_VOICE = "alloy";
+// Speech-to-text: the only OpenAI model with word timestamps (ARCHITECTURE.md decision b). $0.006 per audio minute
+// (shuts down Feb 26 2027).
+export const TRANSCRIBE_MODEL = "whisper-1";
+export const TRANSCRIBE_PROMPT = "stt-fillers.v1";
+// Shorter than the answer route's maxDuration (60 s), so a slow call still fails here and gets logged.
+const TRANSCRIBE_TIMEOUT_MS = 45_000;
 
 const PRICES = {
   [INTERVIEWER_MODEL]: { inputPerToken: 1 / 1e6, outputPerToken: 5 / 1e6 },
   [TTS_MODEL]: { perChar: 15 / 1e6 },
+  [TRANSCRIBE_MODEL]: { perMinute: 0.006 },
 } as const;
 
 type Step = "question" | "follow_up" | "transcription" | "speech" | "report";
@@ -143,6 +150,50 @@ export async function speak(opts: { text: string; interviewId: string; turnId: s
     },
   );
   return result;
+}
+
+export type Word = { word: string; start: number; end: number }; // seconds from the start of the audio
+
+// Speech-to-text of one answer, with word timestamps. The prompt is written full of fillers so whisper keeps
+// "um" and "uh" (check 6). The log keeps the full text and words, not the audio (that is in Storage).
+export async function transcribe(opts: {
+  audio: ArrayBuffer;
+  filename: string;
+  type: string;
+  interviewId: string;
+  turnId: string;
+}): Promise<{ text: string; words: Word[]; durationSec: number; prompt: string }> {
+  const prompt = (await loadPrompt(TRANSCRIBE_PROMPT)).trim();
+  const { result } = await logged(
+    {
+      step: "transcription",
+      model: TRANSCRIBE_MODEL,
+      interviewId: opts.interviewId,
+      turnId: opts.turnId,
+      promptVersion: TRANSCRIBE_PROMPT,
+      input: { filename: opts.filename, type: opts.type, bytes: opts.audio.byteLength, prompt },
+    },
+    async () => {
+      const res = await openai.audio.transcriptions.create(
+        {
+          model: TRANSCRIBE_MODEL,
+          file: await toFile(opts.audio, opts.filename, { type: opts.type }),
+          response_format: "verbose_json",
+          timestamp_granularities: ["word"],
+          prompt,
+        },
+        { timeout: TRANSCRIBE_TIMEOUT_MS },
+      );
+      const text = res.text.trim();
+      const words: Word[] = (res.words ?? []).map((w) => ({ word: w.word, start: w.start, end: w.end }));
+      return {
+        result: { text, words, durationSec: res.duration },
+        output: { text, words, duration: res.duration, language: res.language },
+        costUsd: (res.duration / 60) * PRICES[TRANSCRIBE_MODEL].perMinute,
+      };
+    },
+  );
+  return { ...result, prompt };
 }
 
 // Links an ai_calls row to the turn it produced (the turn does not exist until after the call).

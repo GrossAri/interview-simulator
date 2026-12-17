@@ -6,10 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 
 const PROMPT = "interviewer.v1";
 
-type Turn = { id: string; position: number; question_text: string };
+type Turn = { id: string; position: number; question_text: string; transcript: string | null };
 
 // POST: the interview's first question (I1, S2). Idempotent: if turn 1 exists it is returned as is,
-// so a reload never asks a different first question. Later questions and follow-ups come in F3.2.
+// so a reload never asks a different first question. Later questions and follow-ups come in F3.3.
 export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id]/question">) {
   const account = await getAccount();
   if (!account?.noticeAcceptedAt) return Response.json({ error: "Not signed in" }, { status: 401 });
@@ -22,7 +22,14 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
   }
   const total = QUESTION_COUNT[interview.length];
   const reply = (t: Turn) =>
-    Response.json({ turnId: t.id, position: t.position, total, questionText: t.question_text });
+    Response.json({
+      turnId: t.id,
+      position: t.position,
+      total,
+      questionText: t.question_text,
+      answered: t.transcript !== null, // a reload after the answer is saved must not ask it again
+      transcript: t.transcript,
+    });
 
   const existing = await firstTurn(id);
   if (existing) return reply(existing);
@@ -46,7 +53,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
   const { data, error } = await createAdminClient()
     .from("turns")
     .insert({ interview_id: id, position: 1, kind: "question", question_text: question.text })
-    .select("id, position, question_text")
+    .select("id, position, question_text, transcript")
     .single();
   if (error?.code === "23505") {
     // Another request saved turn 1 first; use that one.
@@ -64,7 +71,7 @@ async function firstTurn(interviewId: string): Promise<Turn | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("turns")
-    .select("id, position, question_text")
+    .select("id, position, question_text, transcript")
     .eq("interview_id", interviewId)
     .eq("position", 1)
     .maybeSingle();
