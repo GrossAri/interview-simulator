@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/auth";
+import { endStaleInterviews } from "@/lib/lifecycle";
 import { loadTeam } from "@/lib/team";
 import { formatDateET, STATUS_LABEL, STATUS_STYLE } from "@/lib/view";
 import SignedInShell from "../SignedInShell";
@@ -11,6 +12,7 @@ import SignedInShell from "../SignedInShell";
 export default async function Team() {
   const account = await requireAccount();
   if (!account.isStaff) notFound();
+  await endStaleInterviews(null); // abandoned interviews show as ended early
   const { rows, summary: s } = await loadTeam();
 
   const tiles: [string, string, string?][] = [

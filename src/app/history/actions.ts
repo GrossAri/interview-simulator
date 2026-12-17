@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAccount } from "@/lib/auth";
-import { finishInterview, getOwnInterview } from "@/lib/interviews";
+import { getOwnInterview } from "@/lib/interviews";
+import { finishInterview } from "@/lib/lifecycle";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // H3: delete only hides the interview from the owner's History. Nothing is erased: Team view still shows it,

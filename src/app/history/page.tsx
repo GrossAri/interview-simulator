@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { requireAccount } from "@/lib/auth";
-import { endStaleInterviews, QUESTION_COUNT, type Status } from "@/lib/interviews";
+import { QUESTION_COUNT, type Interview } from "@/lib/interviews";
+import { endStaleInterviews } from "@/lib/lifecycle";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateET, STATUS_LABEL, STATUS_STYLE } from "@/lib/view";
 import SignedInShell from "../SignedInShell";
 import DeleteButton from "./DeleteButton";
 
-type Row = { id: string; started_at: string; target_role: string | null; length: "short" | "standard"; status: Status };
+type Row = { id: string; started_at: string; target_role: string | null; length: "short" | "standard"; status: Interview["status"] };
 
 // H1: the user's own interviews, newest first, with date, target role, length and status.
 // Read with the user's session: RLS returns only their own rows that they have not deleted (P1, H3).
@@ -27,12 +28,12 @@ export default async function History() {
     <SignedInShell>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">History</h1>
-        <Link href="/setup" className="rounded-md bg-black px-4 py-2 text-sm text-white">
+        <Link href="/setup" className="rounded-md bg-black dark:bg-white dark:text-black px-4 py-2 text-sm text-white">
           New interview
         </Link>
       </div>
       {rows.length === 0 ? (
-        <p className="mt-4 text-zinc-600">
+        <p className="mt-4 text-zinc-600 dark:text-zinc-300">
           No interviews yet. <Link href="/setup" className="underline">Start your first one.</Link>
         </p>
       ) : (
@@ -45,7 +46,7 @@ export default async function History() {
                   {STATUS_LABEL[r.status]}
                 </span>
               </div>
-              <p className="text-sm text-zinc-600">
+              <p className="text-sm text-zinc-600 dark:text-zinc-300">
                 {r.target_role ?? "No target role"} · {r.length === "short" ? "Short" : "Standard"} (
                 {QUESTION_COUNT[r.length]} questions)
               </p>
