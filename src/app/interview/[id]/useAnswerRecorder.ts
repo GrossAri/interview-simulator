@@ -37,9 +37,12 @@ type Recognition = {
   abort: () => void;
 };
 
-// Development only: when Chrome hears speech and when each result arrives, in ms since recording started.
+// When Chrome hears speech and when each result arrives, in ms since recording started, in the console.
 // Shows whether a lagging live transcript is late from the browser's recognizer or late on screen.
-const LOG_LIVE = process.env.NODE_ENV === "development";
+// On in development, and on the live site when the address ends in ?debug=live.
+function logLive(): boolean {
+  return process.env.NODE_ENV === "development" || new URLSearchParams(window.location.search).get("debug") === "live";
+}
 
 function newRecognition(): Recognition | null {
   const w = window as unknown as Record<string, (new () => Recognition) | undefined>;
@@ -96,8 +99,9 @@ export function useAnswerRecorder(onLimit: () => void) {
     rec.continuous = true;
     rec.interimResults = true;
     rec.lang = "en-US";
+    const on = logLive();
     const log = (what: string, text = "") => {
-      if (LOG_LIVE) console.debug(`[live ${Math.round(performance.now() - startedAt.current)} ms] ${what}`, text);
+      if (on) console.info(`[live ${Math.round(performance.now() - startedAt.current)} ms] ${what}`, text);
     };
     rec.onstart = () => log("recognizer started");
     rec.onspeechstart = () => log("speech heard");

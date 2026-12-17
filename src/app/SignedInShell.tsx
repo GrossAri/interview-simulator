@@ -11,7 +11,7 @@ export default async function SignedInShell({ children }: { children: React.Reac
         <Link href="/setup">Setup</Link>
         <Link href="/history">History</Link>
         {account.isStaff && <Link href="/team">Team view</Link>}
-        <span className="ml-auto text-zinc-500">
+        <span className="ml-auto text-zinc-500 dark:text-zinc-300">
           {account.email}
           {account.isStaff && ` (${account.role})`}
         </span>

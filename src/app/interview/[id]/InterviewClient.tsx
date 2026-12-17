@@ -1,37 +1,42 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LIMIT_MS, useAnswerRecorder, WARN_MS, type MicResult, type Recording } from "./useAnswerRecorder";
 
 type Question = {
   turnId: string;
   position: number;
+  kind: "question" | "follow_up";
+  questionNumber: number; // which main question this turn belongs to
+  followUp: number; // 0 for a main question, else 1 or 2
   total: number;
   questionText: string;
-  answered: boolean;
-  transcript: string | null; // the saved transcript, once the answer is saved
 };
+type QuestionReply = ({ done: false } & Question) | { done: true; status: string };
 
 // The spoken question starts with no silence, and the first ~0.5 s was lost while the sound output woke up.
 // Playing through Web Audio keeps the output running from LEAD_IN_S before the first word.
 const LEAD_IN_S = 0.3;
 
-// loading: waiting for the question · fetchingAudio / speaking: the interviewer's voice · blocked: autoplay blocked
-// recording: the user is answering · uploading: saving the answer · saved: answer saved (F3.2 stops here)
-// repeat: nothing was transcribed, answer again · uploadError: saving failed, the recording is kept for Try again
-// micError: no microphone or recording failed · error: getting the question failed. Never faked.
+// loading: getting the current question (page load) · thinking: the interviewer makes the next turn after an answer
+// fetchingAudio / speaking: the interviewer's voice · blocked: autoplay blocked · recording: the user is answering
+// uploading: saving the answer · repeat: nothing was transcribed, answer again · micError: no microphone
+// failed: a step failed, with its own Try again · ending: End interview in progress · ended: the interview is over.
+// Never faked: "ended" only after the server says so.
 type Phase =
   | "loading"
+  | "thinking"
   | "fetchingAudio"
   | "speaking"
   | "blocked"
   | "recording"
   | "uploading"
-  | "saved"
   | "repeat"
-  | "uploadError"
   | "micError"
-  | "error";
+  | "failed"
+  | "ending"
+  | "ended";
 
 async function errorFrom(res: Response): Promise<{ error: string; code?: string }> {
   const body = await res.json().catch(() => null);
@@ -50,22 +55,43 @@ function clock(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+// I4 timing of one turn change, in performance.now() ms. Logged to the console with response_ms.
+type Timing = { done: number; saved?: number; question?: number; speech?: number };
+
 export default function InterviewClient({ interviewId }: { interviewId: string }) {
   const [question, setQuestion] = useState<Question | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(true);
-  const [savedTranscript, setSavedTranscript] = useState<string | null>(null);
-  const audioCtx = useRef<AudioContext | null>(null);
-  const questionAudio = useRef<AudioBuffer | null>(null); // decoded once, replayed from memory
+  const [savedTranscript, setSavedTranscript] = useState<string | null>(null); // the answer just saved
+  const [endedStatus, setEndedStatus] = useState<string | null>(null);
+  const retry = useRef<() => void>(() => {}); // what Try again does for the current failure
+  const audioCtx = useRef<AudioContext | null>(null); // one for the whole interview
+  const questionAudio = useRef<AudioBuffer | null>(null); // this turn's voice, decoded once, replayed from memory
   const source = useRef<AudioBufferSourceNode | null>(null); // the playback in progress
+  const current = useRef<Question | null>(null);
   const started = useRef(false);
   const pending = useRef<Recording | null>(null); // the recorded answer until it is saved
   const finishing = useRef(false); // Done and the 3:00 limit must not both finish the turn
+  const ended = useRef(false); // End interview clicked (or the interview finished): ignore late replies
+  const uploadInFlight = useRef<Promise<void> | null>(null);
+  const timing = useRef<Timing | null>(null); // set on Done answering, cleared once measured or on a failure
+  // ask and upload are declared after the callbacks that retry them.
+  const askRef = useRef<(q: Question) => void>(() => {});
+  const uploadRef = useRef<() => void>(() => {});
+  const endRef = useRef<() => void>(() => {});
+  const getQuestionRef = useRef<(after: "load" | "answer") => void>(() => {});
 
   const finishRef = useRef<() => void>(() => {});
   const recorder = useAnswerRecorder(() => finishRef.current());
   const { prepareMic, start: startRecording, stop: stopRecording, release: releaseMic } = recorder;
+
+  const fail = useCallback((message: string, again: () => void, p: Phase = "failed") => {
+    timing.current = null; // a turn with a failure gets no response_ms (it would measure the failure, not I4)
+    retry.current = again;
+    setError(message);
+    setPhase(p);
+  }, []);
 
   const stopPlayback = useCallback(() => {
     const src = source.current;
@@ -90,22 +116,47 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     return audioCtx.current;
   }, []);
 
+  // I4: the interviewer starts speaking now. Save how long it took after Done answering, once per turn.
+  const measure = useCallback((q: Question, speakingAt: number) => {
+    const t = timing.current;
+    timing.current = null;
+    if (!t || q.position === 1) return;
+    const responseMs = Math.round(speakingAt - t.done);
+    const part = (a?: number, b?: number) => (a !== undefined && b !== undefined ? `${Math.round(b - a)} ms` : "?");
+    console.info(
+      `[I4] response_ms=${responseMs} (limit 5000) · upload + transcription ${part(t.done, t.saved)}` +
+        ` · next-question call ${part(t.saved, t.question)} · TTS fetch + decode ${part(t.question, t.speech)}` +
+        ` · playback start incl. ${LEAD_IN_S * 1000} ms lead-in ${part(t.speech, speakingAt)}`,
+    );
+    fetch(`/api/turns/${q.turnId}/response-time`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ response_ms: responseMs }),
+    })
+      .then(async (res) => {
+        if (!res.ok) console.warn("[I4] response_ms not saved:", (await errorFrom(res)).error);
+      })
+      .catch(() => console.warn("[I4] response_ms not saved: connection lost"));
+  }, []);
+
   // The question has finished playing: start recording at once (second 0 = end of the question).
   const startAnswer = useCallback(() => {
+    if (ended.current) return;
     try {
       startRecording();
       finishing.current = false;
       setPhase("recording");
     } catch {
-      setError(MIC_MESSAGES.error);
-      setPhase("micError");
+      const q = current.current;
+      fail(MIC_MESSAGES.error, () => q && askRef.current(q), "micError");
     }
-  }, [startRecording]);
+  }, [startRecording, fail]);
 
-  // Play the question from the start. Recording starts when it ends (onended).
+  // Play this turn's question from the start. Recording starts when it ends (onended).
   const play = useCallback(async () => {
     const buffer = questionAudio.current;
-    if (!buffer) return;
+    const q = current.current;
+    if (!buffer || !q || ended.current) return;
     const ctx = getAudioCtx();
     if (ctx.state !== "running") {
       // Without a click on this page, some browsers keep sound off; resume() then never settles.
@@ -127,17 +178,18 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     source.current = src;
     src.start(ctx.currentTime + LEAD_IN_S);
     setPhase("speaking");
-  }, [getAudioCtx, startAnswer, stopPlayback]);
+    measure(q, performance.now() + LEAD_IN_S * 1000);
+  }, [getAudioCtx, measure, startAnswer, stopPlayback]);
 
-  // Get the microphone first, then the spoken question. Fetched once and played from memory: every request
-  // to the speech route is a separate (logged) TTS call.
+  // Get the microphone first, then the spoken question. Fetched once per turn and played from memory: every
+  // request to the speech route is a separate (logged) TTS call.
   const ask = useCallback(
     async (q: Question) => {
       setError(null);
       const mic = await prepareMic();
+      if (ended.current) return;
       if (mic !== "ok") {
-        setError(MIC_MESSAGES[mic]);
-        setPhase("micError");
+        fail(MIC_MESSAGES[mic], () => askRef.current(q), "micError");
         return;
       }
       // Already fetched (Answer again, or Try again after a mic problem): replay from memory, no new TTS call.
@@ -147,46 +199,68 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       }
       setPhase("fetchingAudio");
       const res = await fetch(`/api/turns/${q.turnId}/speech`).catch(() => null);
+      if (ended.current) return;
       if (!res?.ok) {
-        setError(res ? (await errorFrom(res)).error : "Connection lost while getting the interviewer's voice.");
-        setPhase("error");
+        fail(res ? (await errorFrom(res)).error : "Connection lost while getting the interviewer's voice.", () => askRef.current(q));
         return;
       }
       try {
         questionAudio.current = await getAudioCtx().decodeAudioData(await res.arrayBuffer());
       } catch {
-        setError("The question could not be played aloud.");
-        setPhase("error");
+        fail("The question could not be played aloud.", () => askRef.current(q));
         return;
       }
+      if (timing.current) timing.current.speech = performance.now();
       await play();
     },
-    [getAudioCtx, play, prepareMic],
+    [fail, getAudioCtx, play, prepareMic],
   );
 
-  const load = useCallback(async () => {
-    setPhase("loading");
-    setError(null);
-    const res = await fetch(`/api/interviews/${interviewId}/question`, { method: "POST" }).catch(() => null);
-    if (!res?.ok) {
-      setError(res ? (await errorFrom(res)).error : "Connection lost while getting the question.");
-      setPhase("error");
-      return;
-    }
-    const q: Question = await res.json();
-    setQuestion(q);
-    if (q.answered) {
-      setSavedTranscript(q.transcript);
-      setPhase("saved");
-      return;
-    }
-    await ask(q);
-  }, [ask, interviewId]);
+  // A new turn from the question route: show it and speak it, or show that the interview is over.
+  const show = useCallback(
+    async (reply: QuestionReply) => {
+      if (reply.done) {
+        ended.current = true;
+        releaseMic();
+        releaseAudio();
+        setEndedStatus(reply.status);
+        setPhase("ended");
+        return;
+      }
+      stopPlayback();
+      questionAudio.current = null; // a new turn: its own voice
+      current.current = reply;
+      setQuestion(reply);
+      await ask(reply);
+    },
+    [ask, releaseAudio, releaseMic, stopPlayback],
+  );
+
+  // Get the current turn (page load) or the next one (after an answer is saved).
+  const getQuestion = useCallback(
+    async (after: "load" | "answer") => {
+      setPhase(after === "load" ? "loading" : "thinking");
+      setError(null);
+      const res = await fetch(`/api/interviews/${interviewId}/question`, { method: "POST" }).catch(() => null);
+      if (ended.current) return;
+      if (!res?.ok) {
+        fail(
+          res ? (await errorFrom(res)).error : "Connection lost while getting the next question.",
+          () => getQuestionRef.current(after),
+        );
+        return;
+      }
+      if (timing.current) timing.current.question = performance.now();
+      await show(await res.json());
+    },
+    [fail, interviewId, show],
+  );
 
   // Send the recording. The server stores it, transcribes it and saves the turn; only its "saved" counts.
-  const upload = useCallback(async () => {
+  const sendAnswer = useCallback(async () => {
     const rec = pending.current;
-    if (!question || !rec) return;
+    const q = current.current;
+    if (!q || !rec) return;
     setPhase("uploading");
     setError(null);
     const ext = rec.blob.type.includes("mp4") ? "mp4" : "webm";
@@ -194,58 +268,110 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     form.append("audio", rec.blob, `answer.${ext}`);
     form.append("recording_ms", String(rec.recordingMs));
     if (rec.speechStartMs !== null) form.append("speech_start_ms", String(rec.speechStartMs));
-    const res = await fetch(`/api/turns/${question.turnId}/answer`, { method: "POST", body: form }).catch(
-      () => null,
-    );
+    const res = await fetch(`/api/turns/${q.turnId}/answer`, { method: "POST", body: form }).catch(() => null);
     if (!res) {
-      setError("Connection lost while saving your answer. Check your internet connection.");
-      setPhase("uploadError");
+      fail("Connection lost while saving your answer. Check your internet connection.", () => uploadRef.current());
       return;
     }
     if (!res.ok) {
       const { error: message, code } = await errorFrom(res);
       if (code === "nothing_transcribed") {
         pending.current = null;
+        timing.current = null; // the same question is asked again: not an I4 turn change
         setPhase("repeat");
         return;
       }
-      setError(message);
-      setPhase("uploadError");
+      fail(message, () => uploadRef.current());
       return;
     }
     const body: { transcript?: string } | null = await res.json().catch(() => null);
     pending.current = null;
-    releaseMic();
-    releaseAudio();
+    if (timing.current) timing.current.saved = performance.now();
     setSavedTranscript(body?.transcript ?? null);
-    setPhase("saved");
-  }, [question, releaseMic, releaseAudio]);
+    // ask on as soon as the answer is saved (I4), unless End interview was clicked meanwhile.
+    if (!ended.current) await getQuestion("answer");
+  }, [fail, getQuestion]);
+
+  // Tracks the upload, so End interview can wait for an answer the user already finished.
+  const upload = useCallback(async () => {
+    const p = sendAnswer();
+    uploadInFlight.current = p;
+    try {
+      await p;
+    } finally {
+      if (uploadInFlight.current === p) uploadInFlight.current = null;
+    }
+  }, [sendAnswer]);
 
   // Done answering, or 3:00 reached (I6). Only these end a turn (I2).
   const finish = useCallback(async () => {
-    if (finishing.current) return;
+    if (finishing.current || ended.current) return;
     finishing.current = true;
+    timing.current = { done: performance.now() };
+    audioCtx.current?.resume().catch(() => {}); // inside the click, so the next question may play (Safari)
     try {
       pending.current = await stopRecording();
     } catch (e) {
-      setError(`Your answer could not be recorded (${e instanceof Error ? e.message : String(e)}). Please answer again.`);
-      setPhase("micError");
+      const q = current.current;
+      fail(
+        `Your answer could not be recorded (${e instanceof Error ? e.message : String(e)}). Please answer again.`,
+        () => q && ask(q),
+        "micError",
+      );
       return;
     }
     await upload();
-  }, [stopRecording, upload]);
+  }, [ask, fail, stopRecording, upload]);
 
   useEffect(() => {
     finishRef.current = finish;
-  }, [finish]);
+    askRef.current = ask;
+    uploadRef.current = upload;
+    getQuestionRef.current = getQuestion;
+  }, [finish, ask, upload, getQuestion]);
+
+  // End interview (I7). Answers already saved are kept; an answer still being recorded is dropped.
+  // An answer being uploaded is waited for, since the user already clicked Done on it.
+  const endNow = useCallback(async () => {
+    ended.current = true;
+    stopPlayback();
+    setError(null);
+    setPhase("ending");
+    if (uploadInFlight.current) {
+      await uploadInFlight.current.catch(() => {});
+      setError(null);
+      setPhase("ending");
+    }
+    releaseMic(); // stops a recording in progress without saving it
+    const res = await fetch(`/api/interviews/${interviewId}/end`, { method: "POST" }).catch(() => null);
+    if (!res?.ok) {
+      fail(res ? (await errorFrom(res)).error : "Connection lost while ending the interview.", () => endRef.current());
+      return;
+    }
+    const body: { status?: string } = await res.json().catch(() => ({}));
+    releaseAudio();
+    setEndedStatus(body.status ?? "ended_early");
+    setPhase("ended");
+  }, [fail, interviewId, releaseAudio, releaseMic, stopPlayback]);
+
+  useEffect(() => {
+    endRef.current = endNow;
+  }, [endNow]);
+
+  const endInterview = () => {
+    const ok = window.confirm(
+      "End the interview now? Answers already saved are kept. An answer you are giving right now is not saved.",
+    );
+    if (ok) endNow();
+  };
 
   useEffect(() => {
     // The ref keeps React's development double-run from asking twice.
     if (!started.current) {
       started.current = true;
-      load();
+      getQuestion("load");
     }
-  }, [load]);
+  }, [getQuestion]);
 
   useEffect(() => releaseAudio, [releaseAudio]);
 
@@ -254,37 +380,65 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       ? "Interviewer is speaking"
       : phase === "recording"
         ? "You are answering"
-        : phase === "blocked" || phase === "fetchingAudio" || phase === "loading"
-          ? "Interviewer"
-          : "";
+        : phase === "thinking"
+          ? "Interviewer is thinking…"
+          : phase === "blocked" || phase === "fetchingAudio" || phase === "loading"
+            ? "Interviewer"
+            : "";
   const dot =
     phase === "speaking"
       ? "animate-pulse bg-blue-500"
       : phase === "recording"
         ? "animate-pulse bg-red-500"
-        : "bg-zinc-300 dark:bg-zinc-600";
+        : "bg-zinc-300 dark:bg-zinc-500";
   const warn = recorder.elapsedMs >= WARN_MS;
+
+  if (phase === "ended") {
+    return (
+      <section className="mt-6 rounded-lg border p-6" role="status">
+        <h2 className="text-xl font-semibold">
+          {endedStatus === "completed" ? "Interview complete" : "Interview ended early"}
+        </h2>
+        <p className="mt-2 text-zinc-700 dark:text-zinc-200">
+          Your saved answers are kept. The feedback report is not available yet.
+        </p>
+        <Link href="/history" className="mt-4 inline-block underline">
+          Go to History
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <div className="mt-6 flex flex-col gap-6">
-      {speaker && (
-        <div className="flex items-center gap-3" aria-live="polite">
-          <span className={`h-3 w-3 rounded-full ${dot}`} />
-          <span className="font-medium">{speaker}</span>
-        </div>
-      )}
+      <div className="flex min-h-8 items-center gap-3">
+        {speaker && (
+          <div className="flex items-center gap-3" aria-live="polite">
+            <span className={`h-3 w-3 rounded-full ${dot}`} />
+            <span className="font-medium">{speaker}</span>
+          </div>
+        )}
+        <button
+          onClick={endInterview}
+          disabled={phase === "ending"}
+          className="ml-auto rounded-md border border-red-400 px-4 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-500 dark:text-red-300 dark:hover:bg-red-950"
+        >
+          {phase === "ending" ? "Ending…" : "End interview"}
+        </button>
+      </div>
 
       <section className="rounded-lg border p-6">
         {question ? (
           <>
             <p className="text-sm text-zinc-500 dark:text-zinc-300">
-              Question {question.position} of {question.total}
+              Question {question.questionNumber} of {question.total}
+              {question.followUp > 0 && ` · Follow-up ${question.followUp}`}
             </p>
-            <p className="mt-2 text-xl">{question.questionText}</p>
+            <p className="mt-2 text-xl text-zinc-900 dark:text-zinc-50">{question.questionText}</p>
           </>
         ) : (
           phase === "loading" && (
-            <p className="text-zinc-500 dark:text-zinc-300">The interviewer is preparing the first question…</p>
+            <p className="text-zinc-500 dark:text-zinc-300">The interviewer is preparing the question…</p>
           )
         )}
       </section>
@@ -338,9 +492,9 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
               ) : (
                 <p className="mt-2 min-h-12 whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">
                   {recorder.finalText}{" "}
-                  <span className="text-zinc-500 dark:text-zinc-400">{recorder.interimText}</span>
+                  <span className="text-zinc-500 dark:text-zinc-300">{recorder.interimText}</span>
                   {!recorder.finalText && !recorder.interimText && (
-                    <span className="text-zinc-500 dark:text-zinc-400">Start speaking…</span>
+                    <span className="text-zinc-500 dark:text-zinc-300">Start speaking…</span>
                   )}
                 </p>
               )}
@@ -350,8 +504,9 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       )}
 
       {phase === "uploading" && <p className="text-zinc-700 dark:text-zinc-200">Saving your answer…</p>}
+      {phase === "ending" && <p className="text-zinc-700 dark:text-zinc-200">Ending the interview…</p>}
 
-      {phase === "saved" && (
+      {phase === "thinking" && (
         <div className="flex flex-col gap-3">
           <p className="font-medium text-green-700 dark:text-green-300" role="status">
             Answer saved ✓
@@ -380,16 +535,13 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
         </div>
       )}
 
-      {(phase === "error" || phase === "uploadError" || phase === "micError") && (
+      {(phase === "failed" || phase === "micError") && (
         <div
           role="alert"
           className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
         >
           <p>{error}</p>
-          <button
-            onClick={() => (phase === "uploadError" ? upload() : question ? ask(question) : load())}
-            className="mt-2 rounded-md border border-red-400 px-4 py-1"
-          >
+          <button onClick={() => retry.current()} className="mt-2 rounded-md border border-red-400 px-4 py-1">
             Try again
           </button>
         </div>
