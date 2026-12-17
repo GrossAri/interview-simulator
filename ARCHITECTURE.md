@@ -10,7 +10,7 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 | `/notice` | Recording notice, must accept once (A4) | signed in |
 | `/setup` | Setup: role, length, mic check, interviews left today | signed in |
 | `/interview/[id]` | Interview | owner |
-| `/report/[id]` | Report + rating (also opened from History) | owner, team |
+| `/report/[id]` | Report: 3 fixes, per-answer note + quote + four measures, transcript and audio; rating; Retry (F4) | owner, staff |
 | `/history` | History | signed in |
 | `/team` | Team view, export, summary (placeholder until F7; 404 for users) | team/instructor |
 
@@ -21,7 +21,7 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 ## API routes
 Built: `POST /api/interviews/[id]/question` (the current turn: returns an unanswered turn as is, so a reload never asks something new; once it is answered, makes the next one, or marks the interview `completed` and returns `{ done, status }`) · `GET /api/turns/[turnId]/speech` (the turn's question as mp3, one TTS call per request; the browser fetches it once per turn and plays the blob) · `POST /api/turns/[turnId]/answer` (multipart `audio` + `recording_ms` + optional `speech_start_ms`; stores, transcribes and saves one answer; 422 `nothing_transcribed` if nothing was heard; 409 if already saved) · `POST /api/interviews/[id]/end` (End interview: `in_progress` → `ended_early`; idempotent, never changes `completed`) · `POST /api/turns/[turnId]/response-time` (`{ response_ms }`, I4, saved once).
 Start is a server action (`src/app/setup/actions.ts`), not a route. Every route checks the session and the notice, then `getOwnInterview()` (`src/lib/interviews.ts`): owner only, not deleted, otherwise 404 (P1).
-Planned: `/api/report` (analyze, retry) · `/api/rating` · `/api/team/export`.
+F4: `POST /api/interviews/[id]/report` runs the analyzer for an ended interview, or returns the newest report; the Retry button calls it again. The rating is a server action (`src/app/report/[id]/actions.ts`, owner only, one per report, a new one replaces it). Planned: `/api/team/export`.
 
 ## Tables and audio (D1, F2)
 Migrations in `supabase/migrations/`, run in order in Supabase > SQL Editor: `001_accounts.sql` (F1), `002_interviews.sql`, `003_audio_storage.sql`, `004_turn_response_ms.sql` (F3.3).
@@ -69,7 +69,13 @@ Every AI call goes through one helper that writes an `ai_calls` row.
 
 ## AI helper and models (F3.1, Dec 16 2026)
 `src/lib/ai.ts` is the only place that calls OpenAI or reads `OPENAI_API_KEY` (server only, P3). Every call goes through `logged()`, which writes one `ai_calls` row with step, prompt version, model, input, output, response ms, cost and error, on success and on failure (D2). SDK retries are off (`maxRetries: 0`), so each real call is logged; the retry-once rule comes in F6. Each model name is one constant there, so a switch is a one-line edit. Prices checked on developers.openai.com Dec 16 2026.
-- **Interviewer LLM: `gpt-6.1-terra`**, Responses API (recommended for new projects), `reasoning.effort: "none"` (the lowest it supports) for speed (I4). $1 / $5 per 1M input / output tokens; cost is computed from the returned token usage. Chosen over `gpt-6-luna` ($0.10 / $0.50) for follow-ups that refer to specifics (check 4). We may try luna for follow-ups once F3.3 works, and keep it only if check 4 still passes every time. The F4 report model is a separate choice.
+- **Interviewer LLM: `gpt-6.1-terra`**, Responses API (recommended for new projects), `reasoning.effort: "none"` (the lowest it supports) for speed (I4). $1 / $5 per 1M input / output tokens; cost is computed from the returned token usage. Chosen over `gpt-6-luna` ($0.10 / $0.50) for follow-ups that refer to specifics (check 4). We may try luna for follow-ups once F3.3 works, and keep it only if check 4 still passes every time. **Analyzer (F4)**: the same model through `generateText`, with `reasoning.effort: "low"`, a 45 s timeout and a strict JSON schema (`prompts/analyzer.v1.md`, STAR as the yardstick).
 - **Voice: `tts-1`**, `/v1/audio/speech`, voice `alloy`, mp3. $15 per 1M characters, so the logged cost is exact (characters × price). Lowest latency of the TTS models. **Shuts down Jan 6 2027** (with `tts-1-hd` and `gpt-4o-mini-tts`; the replacement is the Realtime API). That is after the Dec 17 deadline, so it is fine for v1.
 - **Speech-to-text: `whisper-1`** (F3.2), step `transcription`, prompt `prompts/stt-fillers.v1.md`, `verbose_json` with word timestamps. Cost = audio minutes × $0.006 (from whisper's `duration`). Timeout 45 s, below the answer route's `maxDuration` of 60 s, so a slow call is logged as failed rather than cut off.
 - Prompts are read from `prompts/` at run time; `next.config.ts` `outputFileTracingIncludes` ships them with the API routes on Vercel.
+
+## Report (F4, Dec 17 2026)
+- **Measures in code** (`src/lib/measures.ts`, pure, tested): filler count by the spec's list ("like" only as a filler, not "I'd like"; "kind of" not after "what"/"the"), fillers per minute (an answer under 10 s counts as 10 s), answer length and time to start from the turn's saved columns, and the flags (> 5 per minute, < 30 s or > 2 min, > 10 s). Rambling is the analyzer's call, with a quote. Extras, labeled as such: pace in words per minute and pauses of 3 s or more, from the word timestamps.
+- **Analyzer** (`src/lib/report.ts`): one call with every answered turn (unanswered ones are skipped). Its output is checked before anything is saved: a note for every answer, exactly 3 fixes each pointing to a real answer, and every quote really in that answer's transcript (exact match ignoring case and punctuation, else the transcript sentence sharing at least 60% of the quote's meaningful words, else rejected). A failed or rejected call saves nothing; the screen says so and offers Retry. The raw output is in `ai_calls`.
+- **Stored** in `reports.answer_notes` (per answer: turn id, note, quote, strength, STAR coverage, rambling + reason + quote, the measures) and `reports.top_fixes`, with prompt version and model (D2).
+
