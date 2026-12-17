@@ -10,7 +10,7 @@ import {
   type Measures,
 } from "@/lib/measures";
 import type { AnswerNote } from "@/lib/report";
-import { formatDateET, loadInterviewView, STATUS_LABEL, STATUS_STYLE, type ViewTurn } from "@/lib/view";
+import { formatDateET, loadInterviewView, STATUS_LABEL, STATUS_STYLE, type AiCall, type ViewTurn } from "@/lib/view";
 import SignedInShell from "../../SignedInShell";
 import RatingForm from "./RatingForm";
 import ReportGenerator from "./ReportGenerator";
@@ -22,7 +22,7 @@ import ReportGenerator from "./ReportGenerator";
 export default async function Report({ params }: PageProps<"/report/[id]">) {
   const account = await requireAccount();
   const { id } = await params;
-  const view = await loadInterviewView(id, { withAiCalls: false }); // the staff AI call log comes with Team view (F7)
+  const view = await loadInterviewView(id, { withAiCalls: account.isStaff }); // T1: staff also see the AI call log
   if (!view) notFound();
 
   const { interview, turns, report, rating } = view;
@@ -133,6 +133,8 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
         </section>
       )}
 
+
+      {view.aiCalls && <AiCallLog calls={view.aiCalls} report={report} reportCount={view.reportCount} />}
 
       <p className="mt-8">
         <Link href={isOwner ? "/history" : "/team"} className="underline">
@@ -264,5 +266,65 @@ function Delivery({ d }: { d: Measures["delivery"] }) {
         ? `${d.longPauses} pause${d.longPauses > 1 ? "s" : ""} of ${LONG_PAUSE_MS / 1000}+ s (longest ${formatDuration(d.longestPauseMs)})`
         : "no long pauses"}
     </p>
+  );
+}
+
+// T1: every AI call of this interview, with errors, time, cost, and input and output on demand. Staff only
+// (the ai_calls table is staff-only under RLS too).
+function AiCallLog({
+  calls,
+  report,
+  reportCount,
+}: {
+  calls: AiCall[];
+  report: { prompt_version: string; model: string } | null;
+  reportCount: number;
+}) {
+  const total = calls.reduce((s, c) => s + Number(c.cost_usd ?? 0), 0);
+  return (
+    <section className="mt-8 rounded-lg border p-6">
+      <h2 className="text-lg font-semibold">AI call log (staff only)</h2>
+      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+        {calls.length} calls · ${total.toFixed(4)} total
+        {report && ` · report: ${report.prompt_version}, ${report.model} (${reportCount} report${reportCount === 1 ? "" : "s"} on file)`}
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-zinc-500 dark:text-zinc-300">
+            <tr>
+              <th className="py-1 pr-3">Time (ET)</th>
+              <th className="pr-3">Step</th>
+              <th className="pr-3">Model · prompt</th>
+              <th className="pr-3">ms</th>
+              <th className="pr-3">Cost</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {calls.map((c) => (
+              <tr key={c.id} className="border-t align-top">
+                <td className="py-1 pr-3 whitespace-nowrap">{formatDateET(c.created_at).replace(/^.*?, \d{4}, /, "")}</td>
+                <td className="pr-3">{c.step}</td>
+                <td className="pr-3">
+                  {c.model}
+                  {c.prompt_version && <span className="text-zinc-500 dark:text-zinc-300"> · {c.prompt_version}</span>}
+                </td>
+                <td className="pr-3 tabular-nums">{c.response_ms ?? "–"}</td>
+                <td className="pr-3 tabular-nums">{c.cost_usd != null ? `$${Number(c.cost_usd).toFixed(4)}` : "–"}</td>
+                <td>
+                  {c.error ? <span className="text-red-800 dark:text-red-300">Error: {c.error}</span> : <span className="text-green-800 dark:text-green-300">OK</span>}
+                  <details>
+                    <summary className="cursor-pointer text-xs text-zinc-500 dark:text-zinc-300">input / output</summary>
+                    <pre className="mt-1 max-h-64 max-w-xl overflow-auto rounded bg-zinc-100 dark:bg-zinc-800 p-2 text-xs whitespace-pre-wrap">
+                      {JSON.stringify({ input: c.input, output: c.output }, null, 2)}
+                    </pre>
+                  </details>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
