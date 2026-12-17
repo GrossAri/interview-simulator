@@ -11,7 +11,7 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 | `/setup` | Setup: role, length, mic check, interviews left today | signed in |
 | `/interview/[id]` | Interview | owner |
 | `/report/[id]` | Report: 3 fixes, per-answer note + quote + four measures, transcript and audio; rating; Retry (F4) | owner, staff |
-| `/history` | History | signed in |
+| `/history` | History (F5): own interviews newest first with date, role, length, status; open the report, continue one in progress, delete with a confirm | signed in |
 | `/team` | Team view (F7): summary, every user's interviews (deleted and failed included, marked), each opens the report with its AI call log; JSON export (404 for users) | team/instructor |
 
 `src/proxy.ts` (Next 16's name for middleware) sends any signed-out request to `/`, except `/` itself and `/auth/callback` (the Google return); signed-out `/api/*` gets 401 (A1). `/auth/signout` is a POST that needs a session, so it is not public.
@@ -78,4 +78,9 @@ Every AI call goes through one helper that writes an `ai_calls` row.
 - **Measures in code** (`src/lib/measures.ts`, pure, tested): filler count by the spec's list ("like" only as a filler, not "I'd like"; "kind of" not after "what"/"the"), fillers per minute (an answer under 10 s counts as 10 s), answer length and time to start from the turn's saved columns, and the flags (> 5 per minute, < 30 s or > 2 min, > 10 s). Rambling is the analyzer's call, with a quote. Extras, labeled as such: pace in words per minute and pauses of 3 s or more, from the word timestamps.
 - **Analyzer** (`src/lib/report.ts`): one call with every answered turn (unanswered ones are skipped). Its output is checked before anything is saved: a note for every answer, exactly 3 fixes each pointing to a real answer, and every quote really in that answer's transcript (exact match ignoring case and punctuation, else the transcript sentence sharing at least 60% of the quote's meaningful words, else rejected). A failed or rejected call saves nothing; the screen says so and offers Retry. The raw output is in `ai_calls`.
 - **Stored** in `reports.answer_notes` (per answer: turn id, note, quote, strength, STAR coverage, rambling + reason + quote, the measures) and `reports.top_fixes`, with prompt version and model (D2).
+
+## History, delete, daily cap (F5, Dec 17 2026)
+- **History** reads the user's own interviews through RLS (deleted ones are hidden by the policy too). Delete is a server action (`src/app/history/actions.ts`): owner only, sets `deleted_by_user_at`, nothing is erased; Team view still lists it, marked (H3).
+- **Daily cap** (`src/lib/cap.ts`): starts since midnight New York time, counted with the service role so deleted interviews still count; failed ones do not; staff are exempt. Setup shows "N of 3 left today"; at the cap Start is disabled with "Resets at 12:00 AM ET", and the Start action checks again on the server (A3).
+- **Abandoned interviews** (`src/lib/lifecycle.ts`): an interview still `in_progress` with no new turn or answer for 15 minutes becomes `ended_early` (end time = last activity) when History, Setup or Team view is opened.
 
