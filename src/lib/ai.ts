@@ -35,7 +35,7 @@ type LogMeta = {
   input: unknown;
 };
 
-// No hidden SDK retries (the log shows every real call); retry-once is done on purpose by the caller.
+// No hidden SDK retries (the log shows every real call); retry-once is loggedWithRetry() below.
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 0, timeout: 20_000 });
 
 // Runs one AI call, times it, and writes its ai_calls row. Returns the result and the log row id.
@@ -73,6 +73,21 @@ async function logged<T>(
   return { result: outcome.result, logId: data.id };
 }
 
+// Failure cases: "retry once". Each attempt is its own ai_calls row; the second is marked attempt 2 in its input.
+// If the second attempt fails too, its error is thrown and the caller saves the interview as failed.
+async function loggedWithRetry<T>(
+  meta: LogMeta,
+  call: () => Promise<{ result: T; output: unknown; costUsd: number }>,
+): Promise<{ result: T; logId: string }> {
+  try {
+    return await logged(meta, call);
+  } catch (first) {
+    console.warn(`AI ${meta.step} failed, retrying once:`, errorText(first));
+    const input = meta.input && typeof meta.input === "object" ? { ...meta.input, attempt: 2 } : { input: meta.input, attempt: 2 };
+    return logged({ ...meta, input }, call);
+  }
+}
+
 function errorText(e: unknown): string {
   if (e instanceof OpenAI.APIError) return `${e.status ?? ""} ${e.name}: ${e.message}`.trim();
   return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
@@ -97,7 +112,7 @@ export async function generateText(opts: {
   timeoutMs?: number;
 }): Promise<{ text: string; logId: string }> {
   const instructions = await loadPrompt(opts.promptVersion);
-  const { result, logId } = await logged(
+  const { result, logId } = await loggedWithRetry(
     {
       step: opts.step,
       model: INTERVIEWER_MODEL,
@@ -144,7 +159,7 @@ export async function generateText(opts: {
 
 // Text-to-speech for the interviewer's voice. Returns mp3 bytes; the log keeps the text, not the audio.
 export async function speak(opts: { text: string; interviewId: string; turnId: string }): Promise<ArrayBuffer> {
-  const { result } = await logged(
+  const { result } = await loggedWithRetry(
     {
       step: "speech",
       model: TTS_MODEL,
@@ -182,7 +197,7 @@ export async function transcribe(opts: {
   turnId: string;
 }): Promise<{ text: string; words: Word[]; durationSec: number; prompt: string }> {
   const prompt = (await loadPrompt(TRANSCRIBE_PROMPT)).trim();
-  const { result } = await logged(
+  const { result } = await loggedWithRetry(
     {
       step: "transcription",
       model: TRANSCRIBE_MODEL,

@@ -9,6 +9,7 @@ import {
   type NextAction,
   type TurnSummary,
 } from "@/lib/interviews";
+import { failInterview } from "@/lib/lifecycle";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -76,10 +77,8 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
     }
   } catch (e) {
     console.error("Next question failed", e);
-    return Response.json(
-      { error: "The interviewer could not come up with the next question just now (the AI service failed)." },
-      { status: 502 },
-    );
+    // The AI helper already retried once; a model answer that is not a valid turn counts as a failure too.
+    return failInterview(id, "The interviewer could not come up with the next question");
   }
 
   if (action === "end") return complete(id);

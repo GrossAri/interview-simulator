@@ -193,18 +193,23 @@ describe("the end (I7)", () => {
     withTurns("q");
     vi.mocked(generateText).mockResolvedValue({ text: "not json", logId: "log-1" });
     expect((await post()).status).toBe(502);
+    expect(fake.db.turns).toHaveLength(1);
+    withTurns("q");
+    interview().status = "in_progress"; // the first failure saved it as failed (F6); start over
     model("follow_up", "  ");
     expect((await post()).status).toBe(502);
     expect(fake.db.turns).toHaveLength(1);
   });
 
-  it("an AI failure is 502 and saves nothing (never faked)", async () => {
+  // F6: generateText has already retried once when it throws, so the interview is saved as failed.
+  it("an AI failure is 502, saves no turn, and saves the interview as failed (never faked)", async () => {
     withTurns("q");
     vi.mocked(generateText).mockRejectedValue(new Error("timeout"));
     const { status, body } = await post();
     expect(status).toBe(502);
-    expect(body.error).toMatch(/AI service failed/);
+    expect(body.error).toMatch(/AI service failed twice/);
+    expect(body.code).toBe("interview_failed");
     expect(fake.db.turns).toHaveLength(1);
-    expect(interview().status).toBe("in_progress");
+    expect(interview().status).toBe("failed");
   });
 });

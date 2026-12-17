@@ -1,6 +1,7 @@
 import { getAccount } from "@/lib/auth";
 import { transcribe, type Word } from "@/lib/ai";
 import { getOwnInterview, isUuid } from "@/lib/interviews";
+import { failInterview } from "@/lib/lifecycle";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -77,8 +78,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
       turnId: turn.id,
     });
   } catch (e) {
-    console.error("Transcription failed", e);
-    return fail(502, "Your answer could not be transcribed just now (the AI service failed). Try again.");
+    console.error("Transcription failed twice", e);
+    // The audio is already in storage; keep its path on the turn ("save ... with what was captured").
+    await admin.from("turns").update({ audio_path: audioPath }).eq("id", turn.id).is("transcript", null);
+    return failInterview(interview.id, "Your answer could not be transcribed");
   }
 
   // Nothing transcribed: never save an empty answer (Failure cases).

@@ -47,3 +47,20 @@ export function lastActivity(row: {
     .map((t) => Date.parse(t));
   return Math.max(...times);
 }
+
+// Failure cases: "AI service error or timeout: tell the user in plain words and retry once. If it fails again,
+// save the interview as failed with what was captured. A failed interview does not count toward the daily cap."
+// The AI helper has already retried once when this is called.
+export async function failInterview(interviewId: string, what: string): Promise<Response> {
+  await finishInterview(interviewId, "failed");
+  return Response.json(
+    {
+      error:
+        `${what} (the AI service failed twice). Your interview was saved as failed, with the answers you gave. ` +
+        "It does not count toward your daily limit.",
+      code: "interview_failed",
+    },
+    { status: 502 },
+  );
+}
+

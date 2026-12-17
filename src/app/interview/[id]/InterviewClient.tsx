@@ -36,7 +36,8 @@ type Phase =
   | "micError"
   | "failed"
   | "ending"
-  | "ended";
+  | "ended"
+  | "interviewFailed"; // the AI failed twice: the server saved the interview as failed (no Try again)
 
 async function errorFrom(res: Response): Promise<{ error: string; code?: string }> {
   const body = await res.json().catch(() => null);
@@ -92,6 +93,18 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     setError(message);
     setPhase(p);
   }, []);
+
+  // A failed reply from the server: final when the server saved the interview as failed, otherwise Try again.
+  const failFrom = useCallback(
+    async (res: Response, again: () => void) => {
+      const { error: message, code } = await errorFrom(res);
+      if (code === "interview_failed") {
+        ended.current = true; // ignore anything still in flight
+        fail(message, () => {}, "interviewFailed");
+      } else fail(message, again);
+    },
+    [fail],
+  );
 
   const stopPlayback = useCallback(() => {
     const src = source.current;
@@ -201,7 +214,8 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       const res = await fetch(`/api/turns/${q.turnId}/speech`).catch(() => null);
       if (ended.current) return;
       if (!res?.ok) {
-        fail(res ? (await errorFrom(res)).error : "Connection lost while getting the interviewer's voice.", () => askRef.current(q));
+        if (res) await failFrom(res, () => askRef.current(q));
+        else fail("Connection lost while getting the interviewer's voice.", () => askRef.current(q));
         return;
       }
       try {
@@ -213,7 +227,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       if (timing.current) timing.current.speech = performance.now();
       await play();
     },
-    [fail, getAudioCtx, play, prepareMic],
+    [fail, failFrom, getAudioCtx, play, prepareMic],
   );
 
   // A new turn from the question route: show it and speak it, or show that the interview is over.
@@ -244,16 +258,14 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       const res = await fetch(`/api/interviews/${interviewId}/question`, { method: "POST" }).catch(() => null);
       if (ended.current) return;
       if (!res?.ok) {
-        fail(
-          res ? (await errorFrom(res)).error : "Connection lost while getting the next question.",
-          () => getQuestionRef.current(after),
-        );
+        if (res) await failFrom(res, () => getQuestionRef.current(after));
+        else fail("Connection lost while getting the next question.", () => getQuestionRef.current(after));
         return;
       }
       if (timing.current) timing.current.question = performance.now();
       await show(await res.json());
     },
-    [fail, interviewId, show],
+    [fail, failFrom, interviewId, show],
   );
 
   // Send the recording. The server stores it, transcribes it and saves the turn; only its "saved" counts.
@@ -279,6 +291,11 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
         pending.current = null;
         timing.current = null; // the same question is asked again: not an I4 turn change
         setPhase("repeat");
+        return;
+      }
+      if (code === "interview_failed") {
+        ended.current = true;
+        fail(message, () => {}, "interviewFailed");
         return;
       }
       fail(message, () => uploadRef.current());
@@ -535,6 +552,19 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
           >
             Answer again
           </button>
+        </div>
+      )}
+
+      {phase === "interviewFailed" && (
+        <div
+          role="alert"
+          className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
+        >
+          <p className="font-semibold">The interview could not continue.</p>
+          <p className="mt-1">{error}</p>
+          <Link href="/history" className="mt-2 inline-block underline">
+            Go to History
+          </Link>
         </div>
       )}
 

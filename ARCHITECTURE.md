@@ -84,3 +84,9 @@ Every AI call goes through one helper that writes an `ai_calls` row.
 - **Daily cap** (`src/lib/cap.ts`): starts since midnight New York time, counted with the service role so deleted interviews still count; failed ones do not; staff are exempt. Setup shows "N of 3 left today"; at the cap Start is disabled with "Resets at 12:00 AM ET", and the Start action checks again on the server (A3).
 - **Abandoned interviews** (`src/lib/lifecycle.ts`): an interview still `in_progress` with no new turn or answer for 15 minutes becomes `ended_early` (end time = last activity) when History, Setup or Team view is opened.
 
+## Failure cases (F6, Dec 17 2026)
+- **Retry once**: every AI call goes through `loggedWithRetry()` in `src/lib/ai.ts`; each attempt is its own `ai_calls` row (the second has `attempt: 2` in its input).
+- **Then failed**: if the next question, the interviewer's voice or a transcription still fails, the route calls `failInterview()` (`src/lib/lifecycle.ts`): status `failed` (only from `in_progress`), a plain message and `code: "interview_failed"`. The screen shows it with a link to History and no Try again. A transcription failure keeps the stored audio's path on the turn. Failed interviews do not count toward the cap.
+- **Not AI**: a storage or connection error keeps the turn's Try again (the recording is kept in the browser). The report is different by the spec: nothing is saved and the Report screen offers Retry. The analyzer has 2 x 25 s.
+- **Connection lost / tab closed**: see F5 (abandoned interviews become ended early).
+
