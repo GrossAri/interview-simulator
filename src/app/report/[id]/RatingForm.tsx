@@ -18,14 +18,14 @@ export default function RatingForm({
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="report_id" value={reportId} />
       <fieldset>
-        <legend className="text-zinc-700 dark:text-zinc-200">How useful was this report?</legend>
+        <legend className="text-slate-300">How useful was this report?</legend>
         <div className="mt-2 flex items-center gap-2">
-          <span className="text-sm text-zinc-500 dark:text-zinc-300">Not useful</span>
+          <span className="text-sm text-slate-400">Not useful</span>
           {[1, 2, 3, 4, 5].map((n) => (
             <label
               key={n}
               className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border text-lg ${
-                score === n ? "border-black dark:border-white bg-black dark:bg-white dark:text-black text-white" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                score === n ? "border-sky-400 bg-gradient-to-br from-indigo-500 to-sky-500 text-white" : "border-white/15 hover:bg-white/10"
               }`}
             >
               <input
@@ -39,7 +39,7 @@ export default function RatingForm({
               {n}
             </label>
           ))}
-          <span className="text-sm text-zinc-500 dark:text-zinc-300">Very useful</span>
+          <span className="text-sm text-slate-400">Very useful</span>
         </div>
       </fieldset>
       <textarea
@@ -53,7 +53,7 @@ export default function RatingForm({
       <div className="flex items-center gap-3">
         <button
           disabled={!score || pending}
-          className="rounded-md bg-black dark:bg-white dark:text-black px-5 py-2 text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="btn-primary"
         >
           {pending ? "Saving…" : saved ? "Update rating" : "Save rating"}
         </button>

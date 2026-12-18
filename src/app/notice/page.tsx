@@ -18,7 +18,8 @@ async function accept() {
       .update({ notice_accepted_at: new Date().toISOString() })
       .eq("id", account.id)
       .is("notice_accepted_at", null);
-    if (error) throw new Error(`Could not save your acceptance: ${error.message}`);
+    if (error)
+      throw new Error(`Could not save your acceptance: ${error.message}`);
   }
   redirect("/setup");
 }
@@ -29,22 +30,37 @@ export default async function Notice() {
   if (account.noticeAcceptedAt) redirect("/setup");
 
   return (
-    <main className="mx-auto flex max-w-xl flex-1 flex-col justify-center gap-6 p-8">
-      <h1 className="text-2xl font-semibold">Before you start: recording notice</h1>
-      <ul className="list-disc space-y-2 pl-5 text-zinc-700">
-        <li>Your voice and transcript are recorded and saved.</li>
-        <li>The team and the instructor can read and hear them to improve the product.</li>
-        <li>Deleting an interview removes it from your History, but the team keeps its copy.</li>
-      </ul>
-      <div className="flex items-center gap-4">
-        <form action={accept}>
-          <button className="rounded-md bg-black px-5 py-3 text-white hover:bg-zinc-800">I accept</button>
-        </form>
-        <form action="/auth/signout" method="post">
-          <button className="text-sm underline">Sign out</button>
-        </form>
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center p-6">
+      <div className="card flex flex-col gap-6 p-8">
+        <p className="eyebrow">One thing first</p>
+        <h1 className="-mt-4 text-2xl font-bold text-white">
+          Recording notice
+        </h1>
+        <ul className="list-disc space-y-2 pl-5 text-slate-300">
+          <li>Your voice and transcript are recorded and saved.</li>
+          <li>
+            The team and the instructor can read and hear them to improve the
+            product.
+          </li>
+          <li>
+            Deleting an interview removes it from your History, but the team
+            keeps its copy.
+          </li>
+        </ul>
+        <div className="flex items-center gap-4">
+          <form action={accept}>
+            <button className="btn-primary px-6 py-3 text-base">
+              I accept
+            </button>
+          </form>
+          <form action="/auth/signout" method="post">
+            <button className="text-sm text-slate-400 underline hover:text-white">
+              Sign out
+            </button>
+          </form>
+        </div>
+        <p className="text-sm text-slate-400">Signed in as {account.email}</p>
       </div>
-      <p className="text-sm text-zinc-500">Signed in as {account.email}</p>
     </main>
   );
 }

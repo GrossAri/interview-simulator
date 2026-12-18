@@ -28,43 +28,73 @@ export default async function History() {
   if (error) throw new Error(`Could not load your interviews: ${error.message}`);
   const rows = (data ?? []) as Row[];
 
+  const completed = rows.filter((r) => r.status === "completed").length;
+  const stats = [
+    ["Interviews", rows.length],
+    ["Completed", completed],
+    ["Ended early", rows.filter((r) => r.status === "ended_early").length],
+  ] as const;
+
   return (
     <SignedInShell>
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">History</h1>
-        <Link href="/setup" className="rounded-md bg-black dark:bg-white dark:text-black px-4 py-2 text-sm text-white">
-          New interview
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Your practice</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">History</h1>
+        </div>
+        <Link href="/setup" className="btn-primary">
+          + New interview
         </Link>
       </div>
+
+      {rows.length > 0 && (
+        <div className="mt-6 grid grid-cols-3 gap-3">
+          {stats.map(([label, value]) => (
+            <div key={label} className="card px-4 py-3">
+              <p className="text-xs text-slate-400">{label}</p>
+              <p className="mt-0.5 text-2xl font-bold text-white tabular-nums">{value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       {rows.length === 0 ? (
-        <p className="mt-4 text-zinc-600 dark:text-zinc-300">
-          No interviews yet. <Link href="/setup" className="underline">Start your first one.</Link>
-        </p>
+        <div className="card mt-8 p-10 text-center">
+          <p className="text-lg font-semibold text-white">No interviews yet</p>
+          <p className="mt-1 text-slate-400">Your practice interviews and their reports will show up here.</p>
+          <Link href="/setup" className="btn-primary mt-5">
+            Start your first interview
+          </Link>
+        </div>
       ) : (
-        <ul className="mt-6 flex flex-col divide-y rounded-lg border">
+        <ul className="mt-6 grid gap-3 md:grid-cols-2">
           {rows.map((r) => (
-            <li key={r.id} className="flex flex-col gap-2 p-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-medium">{formatDateET(r.started_at)}</span>
-                <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_STYLE[r.status]}`}>
-                  {STATUS_LABEL[r.status]}
-                </span>
+            <li key={r.id} className="card flex flex-col gap-3 p-5 transition hover:border-white/20">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold text-white" title={r.target_role ?? undefined}>
+                    {r.target_role ?? "General behavioral"}
+                  </p>
+                  <p className="mt-0.5 text-sm text-slate-400">
+                    {formatDateET(r.started_at)} · {r.length === "short" ? "Short" : "Standard"}, {QUESTION_COUNT[r.length]}{" "}
+                    questions
+                  </p>
+                </div>
+                <span className={STATUS_STYLE[r.status]}>{STATUS_LABEL[r.status]}</span>
               </div>
-              <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                {r.target_role ?? "No target role"} · {r.length === "short" ? "Short" : "Standard"} (
-                {QUESTION_COUNT[r.length]} questions)
-              </p>
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
                 {r.status === "in_progress" ? (
-                  <Link href={`/interview/${r.id}`} className="text-sm underline">
+                  <Link href={`/interview/${r.id}`} className="btn-primary px-4 py-2">
                     Continue
                   </Link>
                 ) : (
-                  <Link href={`/report/${r.id}`} className="text-sm underline">
-                    Open report and recordings
+                  <Link href={`/report/${r.id}`} className="btn-secondary px-4 py-2">
+                    Report & recordings →
                   </Link>
                 )}
-                <DeleteButton id={r.id} />
+                <span className="ml-auto">
+                  <DeleteButton id={r.id} />
+                </span>
               </div>
             </li>
           ))}
