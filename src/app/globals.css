@@ -7,9 +7,9 @@
    The call stage on the interview screen is dark on purpose, like a video call. No gradients or glows. */
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-instrument-serif);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-code);
+  --font-display: var(--font-title);
 }
 
 /* Palette (Avi, Dec 17): paper, ink, and three accents. Sharp corners: only avatars and dots are round. */
@@ -35,7 +35,7 @@ html {
 body {
   color: #f2efe8;
   background: #161b22;
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Shared styles, as Tailwind v4 utilities so they combine with other classes. */
@@ -50,7 +50,7 @@ body {
   @apply font-mono text-[11px] tracking-[0.12em] text-navy uppercase;
 }
 @utility page-title {
-  @apply relative pb-4 font-display text-[2.75rem] leading-[1.05] text-ink after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-14 after:bg-amber sm:text-5xl;
+  @apply relative pb-4 font-display text-[2.6rem] leading-[1.05] font-semibold tracking-tight [font-variation-settings:"SOFT"_50] text-ink after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-14 after:bg-amber sm:text-5xl;
 }
 /* A highlighter stroke behind a word or two. */
 @utility marker {
