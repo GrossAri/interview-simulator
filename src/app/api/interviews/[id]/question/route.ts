@@ -16,6 +16,10 @@ import { createClient } from "@/lib/supabase/server";
 
 const FIRST_PROMPT = "interviewer.v2"; // question 1 (v2: spoken welcome, job description)
 const NEXT_PROMPT = "interviewer-next.v3"; // follow-ups and later main questions (v3: each new question bridges from the last answer)
+const CLOSING_PROMPT = "interviewer-closing.v1"; // answers the candidate's questions, then closes
+
+// Asked after the last main question, like a real interview. Fixed words: no AI call needed.
+const YOUR_QUESTIONS = "Before we wrap up, do you have any questions for me about the role or the team?";
 
 const TURN_COLUMNS = "id, position, kind, question_text, transcript";
 
@@ -38,7 +42,8 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
   const turns = await loadTurns(id);
   const step = nextStep(turns, total);
   if (step.type === "current") return reply(step.turn, turns, total);
-  if (step.type === "complete") return complete(id);
+  if (step.type === "complete") return wrapUp(id, turns, total);
+  if (step.type === "closing") return closing(interview, turns, step.turn);
 
   // One AI call: the first question, or the model's pick among the allowed actions.
   let action: NextAction;
@@ -82,7 +87,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
     return failInterview(id, "The interviewer could not come up with the next question");
   }
 
-  if (action === "end") return complete(id);
+  if (action === "end") return wrapUp(id, turns, total);
 
   const position = (turns.at(-1)?.position ?? 0) + 1;
   const { data, error } = await createAdminClient()
@@ -101,6 +106,64 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
   }
   await linkCallToTurn(logId, data.id, action === "follow_up" ? "follow_up" : "question");
   return reply(data as TurnSummary, [...turns, data as TurnSummary], total);
+}
+
+// The main questions are done: invite the candidate's questions (a turn of kind your_questions). Without
+// migration 007 that kind is refused by the database; then the interview simply completes as before.
+async function wrapUp(interviewId: string, turns: TurnSummary[], total: number) {
+  if (turns.some((t) => t.kind === "your_questions")) return complete(interviewId);
+  const position = (turns.at(-1)?.position ?? 0) + 1;
+  const { data, error } = await createAdminClient()
+    .from("turns")
+    .insert({ interview_id: interviewId, position, kind: "your_questions", question_text: YOUR_QUESTIONS })
+    .select(TURN_COLUMNS)
+    .single();
+  if (error?.code === "23505") {
+    const again = await loadTurns(interviewId);
+    const winner = again.find((t) => t.position === position);
+    if (winner) return reply(winner, again, total);
+  }
+  if (error || !data) {
+    console.warn("Could not ask for the candidate's questions (is migration 007 run?):", error?.message);
+    return complete(interviewId);
+  }
+  return reply(data as TurnSummary, [...turns, data as TurnSummary], total);
+}
+
+// The candidate asked their questions (or said they had none): one AI call answers them and closes. The words
+// are saved on that turn (reply_text) and spoken from there. If the AI fails, the interview still completes and
+// the screen uses its fixed closing: nothing is shown as said that was not.
+async function closing(interview: Interview, turns: TurnSummary[], turn: TurnSummary) {
+  let closingText: string | null = null;
+  try {
+    const conversation = [...turns]
+      .sort((a, b) => a.position - b.position)
+      .filter((t) => t.id !== turn.id)
+      .map((t) => `Interviewer: ${t.question_text}\nCandidate: ${t.transcript ?? "(no answer)"}`)
+      .join("\n");
+    const res = await generateText({
+      step: "closing",
+      promptVersion: CLOSING_PROMPT,
+      interviewId: interview.id,
+      input:
+        `Target role: ${interview.target_role ?? "none given"}${jobContext(interview.job_description)}\n\n` +
+        `Conversation so far:\n${conversation}\n\nInterviewer: ${turn.question_text}\nCandidate's reply: ${turn.transcript}`,
+    });
+    const text = res.text.trim().slice(0, 2000);
+    if (text) {
+      const { error } = await createAdminClient().from("turns").update({ reply_text: text }).eq("id", turn.id);
+      if (!error) {
+        closingText = text;
+        await linkCallToTurn(res.logId, turn.id, "closing");
+      }
+    }
+  } catch (e) {
+    console.error("Closing reply failed; completing with the fixed closing", e);
+  }
+  const done = await complete(interview.id);
+  if (!closingText || done.status !== 200) return done;
+  const body = await done.json();
+  return Response.json({ ...body, closing: { turnId: turn.id, text: closingText } });
 }
 
 // The turn as the screen shows it: "Question 2 of 3" or "Question 2 of 3 · Follow-up 1".

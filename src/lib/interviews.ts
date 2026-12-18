@@ -45,7 +45,7 @@ export const MAX_FOLLOW_UPS = 2;
 export type TurnSummary = {
   id: string;
   position: number;
-  kind: "question" | "follow_up";
+  kind: "question" | "follow_up" | "your_questions"; // your_questions: "any questions for me?" (migration 007)
   question_text: string;
   transcript: string | null;
 };
@@ -57,7 +57,8 @@ export type NextStep =
   | { type: "current"; turn: TurnSummary } // the last turn is not answered yet: ask it again, no AI call
   | { type: "first" } // no turns yet: the first main question
   | { type: "ask"; allowed: NextAction[] } // one AI call; the model picks one of these
-  | { type: "complete" }; // the last main question had its follow-ups: the interview is complete
+  | { type: "complete" } // the last main question had its follow-ups: invite the candidate's questions, then end
+  | { type: "closing"; turn: TurnSummary }; // the candidate's questions were answered: reply, close, complete
 
 // turns: all turns of the interview, any order. total: main questions (3 or 5).
 export function nextStep(turns: TurnSummary[], total: number): NextStep {
@@ -65,6 +66,8 @@ export function nextStep(turns: TurnSummary[], total: number): NextStep {
   const last = ordered.at(-1);
   if (!last) return { type: "first" };
   if (last.transcript === null) return { type: "current", turn: last };
+  // The candidate's questions were answered: the interviewer replies and closes.
+  if (last.kind === "your_questions") return { type: "closing", turn: last };
 
   const mainAsked = ordered.filter((t) => t.kind === "question").length;
   const followUps = followUpsSinceMain(ordered);

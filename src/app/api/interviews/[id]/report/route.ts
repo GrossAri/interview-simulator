@@ -44,7 +44,8 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
     .not("transcript", "is", null) // unanswered turns (for example one made just before End) are skipped
     .order("position");
   if (turnsError) return Response.json({ error: `Could not load the answers: ${turnsError.message}` }, { status: 500 });
-  const answers = (turns ?? []).filter((t) => t.transcript?.trim()) as AnsweredTurn[];
+  // The candidate's questions to the interviewer are not behavioral answers: not graded (shown on the report as is).
+  const answers = (turns ?? []).filter((t) => t.transcript?.trim() && t.kind !== "your_questions") as AnsweredTurn[];
   if (!answers.length) {
     return Response.json({ error: "No answers were given, so there is nothing to report." }, { status: 422 });
   }

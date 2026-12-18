@@ -16,7 +16,7 @@ const TIMEOUT_MS = 50_000; // one attempt (retry: false), inside F1's 60 seconds
 export type AnsweredTurn = {
   id: string;
   position: number;
-  kind: "question" | "follow_up";
+  kind: "question" | "follow_up" | "your_questions"; // your_questions: "any questions for me?" (migration 007)
   question_text: string;
   transcript: string;
   words: Word[] | null;

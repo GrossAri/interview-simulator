@@ -41,7 +41,10 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
 
   const { interview, turns, report, rating } = view;
   const isOwner = interview.owner_id === account.id;
-  const answered = turns.filter((t) => t.transcript);
+  const yourQuestions =
+    turns.find((t) => t.kind === "your_questions" && t.transcript) ?? null;
+  const graded = turns.filter((t) => t.kind !== "your_questions");
+  const answered = graded.filter((t) => t.transcript);
   const notes = new Map(
     (report?.answer_notes ?? []).map((n) => [n.turn_id, n]),
   );
@@ -92,6 +95,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
           answers={answered.length}
           replay={!!report && chapters.some((c) => c.clip.audioUrl)}
           staff={!!view.aiCalls}
+          yourQuestionsShown={!!yourQuestions}
         />
         <div className="min-w-0">
           {interview.status === "in_progress" ? (
@@ -165,7 +169,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
                 <InterviewReplay chapters={chapters} />
               )}
               <div className="mt-8 flex flex-col gap-6">
-                {turns.map((t) => (
+                {graded.map((t) => (
                   <AnswerCard
                     key={t.id}
                     turn={t}
@@ -183,7 +187,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
                   Show your answers while you wait
                 </summary>
                 <div className="mt-4 flex flex-col gap-6">
-                  {turns.map((t) => (
+                  {graded.map((t) => (
                     <AnswerCard
                       key={t.id}
                       turn={t}
@@ -194,6 +198,29 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
                 </div>
               </details>
             )
+          )}
+
+          {yourQuestions && (
+            <section id="your-questions" className="card mt-8 scroll-mt-24 p-6">
+              <p className="eyebrow">Your questions</p>
+              <h2 className="mt-1 text-lg font-semibold text-ink">
+                {yourQuestions.question_text}
+              </h2>
+              <p className="mt-3 text-ink">
+                <span className="font-semibold text-sage">You: </span>
+                {yourQuestions.transcript}
+              </p>
+              {yourQuestions.reply_text && (
+                <p className="mt-3 text-ink/80">
+                  <span className="font-semibold text-navy">Interviewer: </span>
+                  {yourQuestions.reply_text}
+                </p>
+              )}
+              <p className="mt-3 text-xs text-ink/45">
+                Not scored. Asking one or two thoughtful questions about the
+                role is a good habit.
+              </p>
+            </section>
           )}
 
           {report && (
@@ -248,11 +275,13 @@ function ReportNav({
   answers,
   replay,
   staff,
+  yourQuestionsShown,
 }: {
   hasReport: boolean;
   answers: number;
   replay: boolean;
   staff: boolean;
+  yourQuestionsShown: boolean;
 }) {
   const link =
     "block rounded-sm px-2 py-1 text-sm text-ink/60 hover:bg-ink/[0.05] hover:text-ink";
@@ -292,6 +321,13 @@ function ReportNav({
                 </a>
               </li>
             ))}
+            {yourQuestionsShown && (
+              <li>
+                <a className={link} href="#your-questions">
+                  Your questions
+                </a>
+              </li>
+            )}
             <li>
               <a className={link} href="#rating">
                 Rate this report
