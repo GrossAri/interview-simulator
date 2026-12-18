@@ -84,12 +84,14 @@ async function loadPrompt(version: string): Promise<string> {
 }
 
 // LLM call (interviewer now; analyzer later). The prompt file is the instructions; input is the request.
+// With jsonSchema the model must answer with JSON matching it (Structured Outputs); text is that JSON, unparsed.
 export async function generateText(opts: {
   step: Step;
   promptVersion: string;
   input: string;
   interviewId: string;
   turnId?: string | null;
+  jsonSchema?: { name: string; schema: Record<string, unknown> };
 }): Promise<{ text: string; logId: string }> {
   const instructions = await loadPrompt(opts.promptVersion);
   const { result, logId } = await logged(
@@ -99,7 +101,7 @@ export async function generateText(opts: {
       interviewId: opts.interviewId,
       turnId: opts.turnId,
       promptVersion: opts.promptVersion,
-      input: { instructions, input: opts.input },
+      input: { instructions, input: opts.input, json_schema: opts.jsonSchema ?? null },
     },
     async () => {
       const res = await openai.responses.create({
@@ -107,6 +109,11 @@ export async function generateText(opts: {
         instructions,
         input: opts.input,
         reasoning: { effort: "none" }, // lowest effort: speed matters for I4
+        ...(opts.jsonSchema && {
+          text: {
+            format: { type: "json_schema", name: opts.jsonSchema.name, schema: opts.jsonSchema.schema, strict: true },
+          },
+        }),
       });
       const text = res.output_text.trim();
       if (!text) throw new Error("The model returned an empty answer.");
@@ -197,7 +204,11 @@ export async function transcribe(opts: {
 }
 
 // Links an ai_calls row to the turn it produced (the turn does not exist until after the call).
-export async function linkCallToTurn(logId: string, turnId: string): Promise<void> {
-  const { error } = await createAdminClient().from("ai_calls").update({ turn_id: turnId }).eq("id", logId);
+// step: set when the model chose what the call became (a follow-up or a main question).
+export async function linkCallToTurn(logId: string, turnId: string, step?: Step): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("ai_calls")
+    .update(step ? { turn_id: turnId, step } : { turn_id: turnId })
+    .eq("id", logId);
   if (error) throw new Error(`Could not link the AI call log to the turn: ${error.message}`);
 }

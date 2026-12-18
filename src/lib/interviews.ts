@@ -34,3 +34,48 @@ export async function getOwnInterview(ownerId: string, id: string): Promise<Inte
   if (error) throw new Error(`Could not load the interview: ${error.message}`);
   return data as Interview | null;
 }
+
+// ---------------------------------------------------------------------------------------------------
+// What the interviewer does next (I3, I7). Pure, so it is unit-tested without a database.
+// Every main question gets 1 or 2 follow-ups: the first is forced, the second is the model's choice.
+
+export const MAX_FOLLOW_UPS = 2;
+
+export type TurnSummary = {
+  id: string;
+  position: number;
+  kind: "question" | "follow_up";
+  question_text: string;
+  transcript: string | null;
+};
+
+// What the model may answer with: a follow-up, the next main question, or end (questions ran out).
+export type NextAction = "follow_up" | "question" | "end";
+
+export type NextStep =
+  | { type: "current"; turn: TurnSummary } // the last turn is not answered yet: ask it again, no AI call
+  | { type: "first" } // no turns yet: the first main question
+  | { type: "ask"; allowed: NextAction[] } // one AI call; the model picks one of these
+  | { type: "complete" }; // the last main question had its follow-ups: the interview is complete
+
+// turns: all turns of the interview, any order. total: main questions (3 or 5).
+export function nextStep(turns: TurnSummary[], total: number): NextStep {
+  const ordered = [...turns].sort((a, b) => a.position - b.position);
+  const last = ordered.at(-1);
+  if (!last) return { type: "first" };
+  if (last.transcript === null) return { type: "current", turn: last };
+
+  const mainAsked = ordered.filter((t) => t.kind === "question").length;
+  const followUps = followUpsSinceMain(ordered);
+  const moreMain = mainAsked < total;
+  if (followUps === 0) return { type: "ask", allowed: ["follow_up"] };
+  if (followUps < MAX_FOLLOW_UPS) return { type: "ask", allowed: ["follow_up", moreMain ? "question" : "end"] };
+  return moreMain ? { type: "ask", allowed: ["question"] } : { type: "complete" };
+}
+
+// Follow-ups asked since the latest main question (turns sorted by position).
+export function followUpsSinceMain(ordered: TurnSummary[]): number {
+  let n = 0;
+  for (let i = ordered.length - 1; i >= 0 && ordered[i].kind === "follow_up"; i--) n++;
+  return n;
+}
