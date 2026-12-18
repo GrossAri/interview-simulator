@@ -16,6 +16,10 @@ import SignedInShell from "../../SignedInShell";
 import RatingForm from "./RatingForm";
 import ReportGenerator from "./ReportGenerator";
 
+// Reads the session per request: opt out of instant-navigation validation (Next docs: authentication-with-cache-
+// components). The root layout's instant = false does not cover child pages.
+export const instant = false;
+
 // Report screen (F1–F5) and the saved interview (H2): leads with the 3 fixes, then each answer with its note,
 // quote, the four measures and flags, the audio and the full transcript. Opened from History by the owner,
 // and from Team view by staff, who also see the owner, the deleted mark and the AI call log (T1).
