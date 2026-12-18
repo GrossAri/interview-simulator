@@ -24,7 +24,11 @@ export default async function Team() {
     ["Completed", String(s.completed)],
     ["Ended early", String(s.endedEarly)],
     ["Failed", String(s.failed)],
-    ["Average rating", s.averageRating == null ? "–" : `${s.averageRating.toFixed(2)} / 5`, `${s.ratingCount} ratings`],
+    [
+      "Average rating",
+      s.averageRating == null ? "–" : `${s.averageRating.toFixed(2)} / 5`,
+      `${s.ratingCount} ratings`,
+    ],
     [
       "Average AI cost / interview",
       s.averageCostUsd == null ? "–" : `$${s.averageCostUsd.toFixed(4)}`,
@@ -36,7 +40,11 @@ export default async function Team() {
     <SignedInShell>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Team view</h1>
-        <a href="/api/team/export" className="rounded-md bg-black dark:bg-white dark:text-black px-4 py-2 text-sm text-white" download>
+        <a
+          href="/api/team/export"
+          className="rounded-md bg-black dark:bg-white dark:text-black px-4 py-2 text-sm text-white"
+          download
+        >
           Export all interviews (JSON, no audio)
         </a>
       </div>
@@ -44,71 +52,129 @@ export default async function Team() {
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map(([label, value, sub]) => (
           <div key={label} className="rounded-lg border p-4">
-            <p className="text-xs text-zinc-500 dark:text-zinc-300 uppercase">{label}</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-300 uppercase">
+              {label}
+            </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-            {sub && <p className="text-xs text-zinc-500 dark:text-zinc-300">{sub}</p>}
+            {sub && (
+              <p className="text-xs text-zinc-500 dark:text-zinc-300">{sub}</p>
+            )}
           </div>
         ))}
       </section>
       {(s.inProgress > 0 || s.deleted > 0) && (
         <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-300">
-          {s.inProgress} in progress · {s.deleted} deleted by their users (still counted and listed)
+          {s.inProgress} in progress · {s.deleted} deleted by their users (still
+          counted and listed)
         </p>
       )}
 
-      <section className="mt-8 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="text-zinc-500 dark:text-zinc-300">
-            <tr className="border-b">
-              <th className="py-2 pr-3">Started (ET)</th>
-              <th className="pr-3">User</th>
-              <th className="pr-3">Role · length</th>
-              <th className="pr-3">Status</th>
-              <th className="pr-3">Answers</th>
-              <th className="pr-3">Rating</th>
-              <th className="pr-3">AI cost</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className={`border-b align-top ${r.deleted_by_user_at ? "bg-zinc-50 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-300" : ""}`}>
-                <td className="py-2 pr-3 whitespace-nowrap">{formatDateET(r.started_at)}</td>
-                <td className="pr-3">
-                  {r.owner?.name ?? "–"}
-                  <br />
-                  <span className="text-xs text-zinc-500 dark:text-zinc-300">{r.owner?.email}</span>
-                </td>
-                <td className="pr-3">
-                  {r.target_role ?? "–"} · {r.length}
-                </td>
-                <td className="pr-3">
-                  <span className={`rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${STATUS_STYLE[r.status]}`}>
-                    {STATUS_LABEL[r.status]}
-                  </span>
-                  {r.deleted_by_user_at && (
-                    <span className="mt-1 block text-xs font-medium text-zinc-700 dark:text-zinc-200">Deleted by user</span>
-                  )}
-                  {r.aiErrors > 0 && (
-                    <span className="mt-1 block text-xs text-red-700 dark:text-red-300">
-                      {r.aiErrors} AI error{r.aiErrors > 1 ? "s" : ""}
-                    </span>
-                  )}
-                </td>
-                <td className="pr-3 tabular-nums">{r.answers}</td>
-                <td className="pr-3 tabular-nums">{r.rating ?? "–"}</td>
-                <td className="pr-3 tabular-nums">${r.costUsd.toFixed(4)}</td>
-                <td>
-                  <Link href={`/report/${r.id}`} className="underline">
-                    Open
-                  </Link>
-                </td>
+      {/* T2: tick interviews and export only those (a plain GET form: ?id=..&id=..); the button above exports all. */}
+      <form action="/api/team/export" method="get" className="mt-8">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <p className="text-sm text-zinc-500 dark:text-zinc-300">
+            Click a date to open that interview. Tick rows to export only those.
+          </p>
+          <button
+            type="submit"
+            className="rounded-md border px-3 py-1 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            Export selected
+          </button>
+        </div>
+        <section className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-zinc-500 dark:text-zinc-300">
+              <tr className="border-b">
+                <th className="w-6 py-2 pr-2">
+                  <span className="sr-only">Select</span>
+                </th>
+                <th className="py-2 pr-3">Started (ET)</th>
+                <th className="pr-3">User</th>
+                <th className="pr-3">Role · length</th>
+                <th className="pr-3">Status</th>
+                <th className="pr-3">Answers</th>
+                <th className="pr-3">Rating</th>
+                <th className="pr-3">AI cost</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {rows.length === 0 && <p className="mt-4 text-zinc-600 dark:text-zinc-300">No interviews yet.</p>}
-      </section>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr
+                  key={r.id}
+                  className={`border-b align-top ${r.deleted_by_user_at ? "bg-zinc-50 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-300" : ""}`}
+                >
+                  <td className="py-2 pr-2">
+                    <input
+                      type="checkbox"
+                      name="id"
+                      value={r.id}
+                      aria-label={`Select interview of ${formatDateET(r.started_at)}`}
+                    />
+                  </td>
+                  <td className="py-2 pr-3 whitespace-nowrap">
+                    <Link
+                      href={`/report/${r.id}`}
+                      className="font-medium underline"
+                    >
+                      {formatDateET(r.started_at)}
+                    </Link>
+                  </td>
+                  <td className="pr-3">
+                    {r.owner?.name ?? "–"}
+                    <br />
+                    <span className="text-xs text-zinc-500 dark:text-zinc-300">
+                      {r.owner?.email}
+                    </span>
+                  </td>
+                  <td className="max-w-56 pr-3">
+                    <span
+                      className="line-clamp-2"
+                      title={r.target_role ?? undefined}
+                    >
+                      {r.target_role ?? "–"}
+                    </span>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-300">
+                      {r.length}
+                    </span>
+                  </td>
+                  <td className="pr-3">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${STATUS_STYLE[r.status]}`}
+                    >
+                      {STATUS_LABEL[r.status]}
+                    </span>
+                    {r.deleted_by_user_at && (
+                      <span className="mt-1 block text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                        Deleted by user
+                      </span>
+                    )}
+                    {r.aiErrors > 0 && (
+                      <span className="mt-1 block text-xs text-red-700 dark:text-red-300">
+                        {r.aiErrors} AI error{r.aiErrors > 1 ? "s" : ""}
+                      </span>
+                    )}
+                  </td>
+                  <td className="pr-3 tabular-nums">{r.answers}</td>
+                  <td className="pr-3 tabular-nums">{r.rating ?? "–"}</td>
+                  <td className="pr-3 tabular-nums">${r.costUsd.toFixed(4)}</td>
+                  <td>
+                    <Link href={`/report/${r.id}`} className="underline">
+                      Open
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length === 0 && (
+            <p className="mt-4 text-zinc-600 dark:text-zinc-300">
+              No interviews yet.
+            </p>
+          )}
+        </section>
+      </form>
     </SignedInShell>
   );
 }
