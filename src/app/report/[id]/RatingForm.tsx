@@ -18,14 +18,14 @@ export default function RatingForm({
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="report_id" value={reportId} />
       <fieldset>
-        <legend className="text-slate-300">How useful was this report?</legend>
+        <legend className="text-zinc-600">How useful was this report?</legend>
         <div className="mt-2 flex items-center gap-2">
-          <span className="text-sm text-slate-400">Not useful</span>
+          <span className="text-sm text-zinc-500">Not useful</span>
           {[1, 2, 3, 4, 5].map((n) => (
             <label
               key={n}
               className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border text-lg ${
-                score === n ? "border-sky-400 bg-gradient-to-br from-indigo-500 to-sky-500 text-white" : "border-white/15 hover:bg-white/10"
+                score === n ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 hover:bg-zinc-200"
               }`}
             >
               <input
@@ -39,7 +39,7 @@ export default function RatingForm({
               {n}
             </label>
           ))}
-          <span className="text-sm text-slate-400">Very useful</span>
+          <span className="text-sm text-zinc-500">Very useful</span>
         </div>
       </fieldset>
       <textarea

@@ -37,17 +37,17 @@ export default async function Interview({ params, searchParams }: PageProps<"/in
   return (
     <SignedInShell wide>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="pill border-indigo-400/30 bg-indigo-400/10 text-indigo-200">Behavioral interview</span>
-        {interview.target_role && <span className="pill border-white/10 bg-white/5 text-slate-300">{interview.target_role}</span>}
-        <span className="pill border-white/10 bg-white/5 text-slate-300">{QUESTION_COUNT[interview.length]} questions</span>
-        {interview.job_description && <span className="pill border-emerald-400/30 bg-emerald-400/10 text-emerald-300">Job description ✓</span>}
-        {debug && <span className="pill border-amber-400/40 bg-amber-400/10 text-amber-300">Debug</span>}
+        <span className="pill border-zinc-300 bg-zinc-50 text-zinc-700">Behavioral interview</span>
+        {interview.target_role && <span className="pill border-zinc-200 bg-zinc-50 text-zinc-600">{interview.target_role}</span>}
+        <span className="pill border-zinc-200 bg-zinc-50 text-zinc-600">{QUESTION_COUNT[interview.length]} questions</span>
+        {interview.job_description && <span className="pill border-teal-200 bg-teal-50 text-teal-800">Job description ✓</span>}
+        {debug && <span className="pill border-amber-300 bg-amber-50 text-amber-800">Debug</span>}
       </div>
       {interview.status === "in_progress" ? (
         <InterviewClient interviewId={interview.id} debug={debug} history={history} />
       ) : (
         <div className="card card-pad mx-auto mt-10 max-w-xl text-center">
-          <p className="text-slate-200">This interview has ended ({ENDED[interview.status] ?? interview.status}). Your saved answers are kept.</p>
+          <p className="text-zinc-800">This interview has ended ({ENDED[interview.status] ?? interview.status}). Your saved answers are kept.</p>
           <Link href={`/report/${interview.id}`} className="btn-primary mt-4">
             Open the report →
           </Link>

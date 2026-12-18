@@ -23,9 +23,9 @@ export default async function Setup() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">New interview</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">Set up your practice interview</h1>
+          <h1 className="mt-1 page-title">Set up your practice interview</h1>
         </div>
-        <p className="pill border-white/10 bg-white/5 px-3 py-1 text-sm text-slate-300">
+        <p className="pill border-zinc-200 bg-zinc-50 px-3 py-1 text-sm text-zinc-600">
           {cap.exempt ? "Staff account · no daily limit" : `${cap.left} of ${DAILY_CAP} interviews left today`}
         </p>
       </div>

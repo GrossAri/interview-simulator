@@ -52,18 +52,18 @@ export default async function Team() {
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map(([label, value, sub]) => (
           <div key={label} className="card p-4">
-            <p className="text-xs text-slate-400 uppercase">
+            <p className="text-xs text-zinc-500 uppercase">
               {label}
             </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
             {sub && (
-              <p className="text-xs text-slate-400">{sub}</p>
+              <p className="text-xs text-zinc-500">{sub}</p>
             )}
           </div>
         ))}
       </section>
       {(s.inProgress > 0 || s.deleted > 0) && (
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-zinc-500">
           {s.inProgress} in progress · {s.deleted} deleted by their users (still
           counted and listed)
         </p>
@@ -72,19 +72,19 @@ export default async function Team() {
       {/* T2: tick interviews and export only those (a plain GET form: ?id=..&id=..); the button above exports all. */}
       <form action="/api/team/export" method="get" className="mt-8">
         <div className="mb-2 flex items-center justify-between gap-3">
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-zinc-500">
             Click a date to open that interview. Tick rows to export only those.
           </p>
           <button
             type="submit"
-            className="rounded-md border px-3 py-1 text-sm border-white/15 hover:bg-white/10"
+            className="rounded-md border px-3 py-1 text-sm border-zinc-300 hover:bg-zinc-200"
           >
             Export selected
           </button>
         </div>
         <section className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-slate-400">
+            <thead className="text-zinc-500">
               <tr className="border-b">
                 <th className="w-6 py-2 pr-2">
                   <span className="sr-only">Select</span>
@@ -103,7 +103,7 @@ export default async function Team() {
               {rows.map((r) => (
                 <tr
                   key={r.id}
-                  className={`border-b align-top ${r.deleted_by_user_at ? "bg-white/[0.02] text-slate-400" : ""}`}
+                  className={`border-b align-top ${r.deleted_by_user_at ? "bg-zinc-50 text-zinc-500" : ""}`}
                 >
                   <td className="py-2 pr-2">
                     <input
@@ -124,7 +124,7 @@ export default async function Team() {
                   <td className="pr-3">
                     {r.owner?.name ?? "–"}
                     <br />
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-zinc-500">
                       {r.owner?.email}
                     </span>
                   </td>
@@ -135,7 +135,7 @@ export default async function Team() {
                     >
                       {r.target_role ?? "–"}
                     </span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-zinc-500">
                       {r.length}
                     </span>
                   </td>
@@ -146,7 +146,7 @@ export default async function Team() {
                       {STATUS_LABEL[r.status]}
                     </span>
                     {r.deleted_by_user_at && (
-                      <span className="mt-1 block text-xs font-medium text-slate-300">
+                      <span className="mt-1 block text-xs font-medium text-zinc-600">
                         Deleted by user
                       </span>
                     )}
@@ -169,7 +169,7 @@ export default async function Team() {
             </tbody>
           </table>
           {rows.length === 0 && (
-            <p className="mt-4 text-slate-400">
+            <p className="mt-4 text-zinc-500">
               No interviews yet.
             </p>
           )}

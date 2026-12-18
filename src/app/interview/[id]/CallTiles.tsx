@@ -44,7 +44,7 @@ function analyserLevel(analyser: AnalyserNode | null, buf: { current: Float32Arr
 }
 
 const TILE =
-  "relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-slate-800/80 to-slate-950 ring-1 ring-white/10 shadow-xl shadow-black/30";
+  "relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-zinc-900 ring-1 ring-black/5";
 const NAME = "absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white";
 
 export function InterviewerTile({
@@ -65,14 +65,14 @@ export function InterviewerTile({
       <div ref={ring} className="relative flex items-center justify-center" style={{ ["--level" as string]: 0 }}>
         {/* Voice rings: grow and fade with the interviewer's loudness. */}
         <span
-          className="absolute h-32 w-32 rounded-full bg-sky-400/25 transition-transform duration-75 sm:h-44 sm:w-44"
+          className="absolute h-32 w-32 rounded-full bg-white/10 transition-transform duration-75 sm:h-44 sm:w-44"
           style={{ transform: "scale(calc(1 + var(--level) * 0.9))" }}
         />
         <span
-          className="absolute h-32 w-32 rounded-full border-2 border-sky-300/60 transition-transform duration-75 sm:h-44 sm:w-44"
+          className="absolute h-32 w-32 rounded-full border-2 border-white/40 transition-transform duration-75 sm:h-44 sm:w-44"
           style={{ transform: "scale(calc(1 + var(--level) * 0.45))" }}
         />
-        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-3xl font-semibold text-white shadow-lg sm:h-44 sm:w-44 sm:text-4xl">
+        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-zinc-700 text-3xl font-medium text-white sm:h-44 sm:w-44 sm:text-4xl">
           AI
         </div>
       </div>
@@ -134,7 +134,7 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
       className={TILE}
       style={{
         ["--level" as string]: 0,
-        boxShadow: recording ? "0 0 0 calc(2px + var(--level) * 6px) rgb(34 197 94 / 0.8)" : undefined,
+        boxShadow: recording ? "0 0 0 calc(2px + var(--level) * 6px) rgb(45 212 191 / 0.85)" : undefined,
       }}
     >
       <video
@@ -145,8 +145,8 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
         className={`h-full w-full -scale-x-100 object-cover ${cam === "on" ? "" : "hidden"}`}
       />
       {cam !== "on" && (
-        <div className="flex flex-col items-center gap-1.5 text-slate-300">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-500 text-base font-semibold text-white sm:h-14 sm:w-14">
+        <div className="flex flex-col items-center gap-1.5 text-zinc-400">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-base font-semibold text-white sm:h-14 sm:w-14">
             You
           </div>
           <p className="hidden px-3 text-center text-[11px] sm:block">

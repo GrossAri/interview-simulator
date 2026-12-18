@@ -1,8 +1,8 @@
-// The app's mark: a gradient tile with a microphone. Used in the top bar and on the sign-in page.
+// The app's mark: an ink tile with a microphone. Used in the top bar and on the sign-in page.
 export default function Logo({ size = 32 }: { size?: number }) {
   return (
     <span
-      className="inline-flex items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-sky-400 shadow-lg shadow-indigo-900/50"
+      className="inline-flex items-center justify-center rounded-xl bg-zinc-900"
       style={{ width: size, height: size }}
       aria-hidden
     >

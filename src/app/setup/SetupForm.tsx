@@ -132,7 +132,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
     <form action={formAction} className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="flex flex-col gap-6">
         {problem && (
-          <div role="alert" className="card card-pad border-rose-400/40 bg-rose-500/10 text-rose-100">
+          <div role="alert" className="card card-pad border-red-200 bg-red-50 text-red-900">
             <p className="font-semibold">This browser is not supported.</p>
             <p className="mt-1">{problem}</p>
             <p className="mt-1">Use a current version of Chrome, Edge or Safari on a laptop or desktop computer.</p>
@@ -141,11 +141,11 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
 
         <section className="card card-pad">
           <p className="eyebrow">Step 1 · The job</p>
-          <h2 className="mt-1 text-lg font-semibold text-white">What are you interviewing for?</h2>
+          <h2 className="mt-1 text-lg font-semibold text-zinc-900">What are you interviewing for?</h2>
           <div className="mt-5 flex flex-col gap-5">
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">
-                Target role <span className="font-normal text-slate-500">(optional)</span>
+                Target role <span className="font-normal text-zinc-500">(optional)</span>
               </span>
               <input name="target_role" maxLength={100} placeholder="For example: Software engineering intern" className="field" />
             </label>
@@ -155,7 +155,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
 
         <section className="card card-pad">
           <p className="eyebrow">Step 2 · Length</p>
-          <h2 className="mt-1 text-lg font-semibold text-white">How long should it be?</h2>
+          <h2 className="mt-1 text-lg font-semibold text-zinc-900">How long should it be?</h2>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {[
               ["short", "Short", "3 questions · about 10 minutes", false],
@@ -163,12 +163,12 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             ].map(([value, title, sub, checked]) => (
               <label
                 key={value as string}
-                className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-white/20 has-[:checked]:border-sky-400/70 has-[:checked]:bg-sky-400/10"
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-300 has-[:checked]:border-zinc-900 has-[:checked]:bg-zinc-50"
               >
-                <input type="radio" name="length" value={value as string} defaultChecked={checked as boolean} className="mt-1 accent-sky-400" />
+                <input type="radio" name="length" value={value as string} defaultChecked={checked as boolean} className="mt-1 accent-zinc-900" />
                 <span>
-                  <span className="block font-semibold text-white">{title}</span>
-                  <span className="text-sm text-slate-400">{sub}</span>
+                  <span className="block font-semibold text-zinc-900">{title}</span>
+                  <span className="text-sm text-zinc-500">{sub}</span>
                 </span>
               </label>
             ))}
@@ -177,7 +177,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
 
         <section className="card card-pad">
           <p className="eyebrow">Step 3 · Microphone</p>
-          <h2 className="mt-1 text-lg font-semibold text-white">Make sure we can hear you</h2>
+          <h2 className="mt-1 text-lg font-semibold text-zinc-900">Make sure we can hear you</h2>
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <button
               type="button"
@@ -188,24 +188,24 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
               {mic.state === "idle" ? "Test microphone" : "Test again"}
             </button>
             <div
-              className="h-2.5 w-56 overflow-hidden rounded-full bg-white/10"
+              className="h-2.5 w-56 overflow-hidden rounded-full bg-zinc-200"
               role="meter"
               aria-label="Microphone level"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(level * 100)}
             >
-              <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-[width] duration-75" style={{ width: `${level * 100}%` }} />
+              <div className="h-full rounded-full bg-teal-600 transition-[width] duration-75" style={{ width: `${level * 100}%` }} />
             </div>
             <span
-              className={`text-sm ${mic.state === "heard" ? "font-medium text-emerald-300" : ["blocked", "missing", "error"].includes(mic.state) ? "text-rose-300" : "text-slate-400"}`}
+              className={`text-sm ${mic.state === "heard" ? "font-medium text-teal-700" : ["blocked", "missing", "error"].includes(mic.state) ? "text-red-700" : "text-zinc-500"}`}
             >
               {mic.state === "heard" && "✓ "}
               {micText[mic.state]}
             </span>
           </div>
           {mic.state === "blocked" && (
-            <div role="alert" className="mt-4 rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-rose-100">
+            <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
               <p className="font-semibold">The interview cannot start without the microphone. To allow it:</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 <li>
@@ -224,12 +224,12 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             </div>
           )}
           {mic.state === "missing" && (
-            <p role="alert" className="mt-3 text-sm text-rose-300">
+            <p role="alert" className="mt-3 text-sm text-red-700">
               Plug a microphone in (or turn it on), then click Test again.
             </p>
           )}
           {mic.state === "error" && (
-            <p role="alert" className="mt-3 text-sm text-rose-300">
+            <p role="alert" className="mt-3 text-sm text-red-700">
               {mic.message} Fix it, then click Test again.
             </p>
           )}
@@ -238,9 +238,9 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
 
       <aside className="card card-pad flex flex-col gap-5 lg:sticky lg:top-24">
         <div>
-          <span className="pill border-indigo-400/30 bg-indigo-400/10 text-indigo-200">Behavioral interview</span>
-          <h2 className="mt-3 text-lg font-semibold text-white">What to expect</h2>
-          <ul className="mt-3 space-y-2.5 text-sm text-slate-300">
+          <span className="pill border-zinc-300 bg-zinc-50 text-zinc-700">Behavioral interview</span>
+          <h2 className="mt-3 text-lg font-semibold text-zinc-900">What to expect</h2>
+          <ul className="mt-3 space-y-2.5 text-sm text-zinc-600">
             {[
               "The interviewer speaks each question, then you answer out loud.",
               "Take your time: pauses never cut you off. Press Done answering (or Space) when you finish.",
@@ -249,7 +249,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
               "Your report is ready about a minute after you finish.",
             ].map((t) => (
               <li key={t} className="flex gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600" />
                 {t}
               </li>
             ))}
@@ -257,14 +257,14 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
         </div>
 
         {debugAvailable && (
-          <label className="flex items-start gap-2 rounded-xl border border-dashed border-amber-400/50 bg-amber-400/5 p-3 text-xs text-amber-200">
+          <label className="flex items-start gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
             <input type="checkbox" name="debug" value="1" checked={debug} onChange={(e) => setDebug(e.target.checked)} className="mt-0.5" />
             Debug interview (staff, localhost only): no microphone, no voice, typed answers.
           </label>
         )}
 
         {result?.error && (
-          <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
             {result.error}
           </p>
         )}
@@ -274,12 +274,12 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             {pending ? "Starting…" : "Start interview"}
           </button>
           {capReached && (
-            <p role="alert" className="mt-2 text-sm font-medium text-rose-300">
+            <p role="alert" className="mt-2 text-sm font-medium text-red-700">
               You have used all of today&apos;s interviews. {capReached}.
             </p>
           )}
           {!canStart && !pending && supported && !capReached && (
-            <p className="mt-2 text-center text-xs text-slate-500">Start unlocks once the microphone check hears you.</p>
+            <p className="mt-2 text-center text-xs text-zinc-500">Start unlocks once the microphone check hears you.</p>
           )}
         </div>
       </aside>

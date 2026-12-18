@@ -40,7 +40,7 @@ export default async function History() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Your practice</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">History</h1>
+          <h1 className="mt-1 page-title">History</h1>
         </div>
         <Link href="/setup" className="btn-primary">
           + New interview
@@ -51,8 +51,8 @@ export default async function History() {
         <div className="mt-6 grid grid-cols-3 gap-3">
           {stats.map(([label, value]) => (
             <div key={label} className="card px-4 py-3">
-              <p className="text-xs text-slate-400">{label}</p>
-              <p className="mt-0.5 text-2xl font-bold text-white tabular-nums">{value}</p>
+              <p className="text-xs text-zinc-500">{label}</p>
+              <p className="mt-0.5 text-2xl font-bold text-zinc-900 tabular-nums">{value}</p>
             </div>
           ))}
         </div>
@@ -60,8 +60,8 @@ export default async function History() {
 
       {rows.length === 0 ? (
         <div className="card mt-8 p-10 text-center">
-          <p className="text-lg font-semibold text-white">No interviews yet</p>
-          <p className="mt-1 text-slate-400">Your practice interviews and their reports will show up here.</p>
+          <p className="text-lg font-semibold text-zinc-900">No interviews yet</p>
+          <p className="mt-1 text-zinc-500">Your practice interviews and their reports will show up here.</p>
           <Link href="/setup" className="btn-primary mt-5">
             Start your first interview
           </Link>
@@ -69,20 +69,20 @@ export default async function History() {
       ) : (
         <ul className="mt-6 grid gap-3 md:grid-cols-2">
           {rows.map((r) => (
-            <li key={r.id} className="card flex flex-col gap-3 p-5 transition hover:border-white/20">
+            <li key={r.id} className="card flex flex-col gap-3 p-5 transition hover:border-zinc-300">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold text-white" title={r.target_role ?? undefined}>
+                  <p className="truncate text-base font-semibold text-zinc-900" title={r.target_role ?? undefined}>
                     {r.target_role ?? "General behavioral"}
                   </p>
-                  <p className="mt-0.5 text-sm text-slate-400">
+                  <p className="mt-0.5 text-sm text-zinc-500">
                     {formatDateET(r.started_at)} · {r.length === "short" ? "Short" : "Standard"}, {QUESTION_COUNT[r.length]}{" "}
                     questions
                   </p>
                 </div>
                 <span className={STATUS_STYLE[r.status]}>{STATUS_LABEL[r.status]}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+              <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-3">
                 {r.status === "in_progress" ? (
                   <Link href={`/interview/${r.id}`} className="btn-primary px-4 py-2">
                     Continue
