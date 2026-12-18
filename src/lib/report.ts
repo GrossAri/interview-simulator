@@ -11,7 +11,7 @@ import { describeVoice, type VoiceSummary } from "./voice";
 
 export const ANALYZER_PROMPT = "analyzer.v1";
 export const ANALYZER_MODEL = INTERVIEWER_MODEL; // the model generateText uses
-const TIMEOUT_MS = 25_000; // per attempt; the AI helper retries once, so 2 x 25 s stays inside F1's 60 seconds
+const TIMEOUT_MS = 50_000; // one attempt (retry: false), inside F1's 60 seconds; the Report screen offers Retry
 
 export type AnsweredTurn = {
   id: string;
@@ -201,6 +201,7 @@ export async function produceReport(interview: { id: string; target_role: string
     input: buildInput(interview.target_role, answers, measures),
     jsonSchema: { name: "interview_report", schema: SCHEMA },
     reasoningEffort: "low",
+    retry: false,
     timeoutMs: TIMEOUT_MS,
   });
   // The model's raw output is already in ai_calls (D2), so a rejected answer can be inspected there.

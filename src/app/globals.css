@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: classes only apply under a .dark class, which the app never sets: one light theme, whatever the OS uses. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* One calm, light theme: warm paper background, ink text and buttons, one teal accent, a serif for page titles.
    The call stage on the interview screen is dark on purpose, like a video call. No gradients or glows. */
 

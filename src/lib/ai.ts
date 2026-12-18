@@ -110,9 +110,11 @@ export async function generateText(opts: {
   // The analyzer (F4) asks for a little reasoning and more time than the interviewer's quick turns.
   reasoningEffort?: "none" | "low";
   timeoutMs?: number;
+  // false: one attempt only (the report: its screen has a Retry button, and two attempts would not fit in 60 s).
+  retry?: boolean;
 }): Promise<{ text: string; logId: string }> {
   const instructions = await loadPrompt(opts.promptVersion);
-  const { result, logId } = await loggedWithRetry(
+  const { result, logId } = await (opts.retry === false ? logged : loggedWithRetry)(
     {
       step: opts.step,
       model: INTERVIEWER_MODEL,
