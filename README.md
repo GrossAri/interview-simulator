@@ -17,4 +17,4 @@ Spec: [spec.md](spec.md) · Design and decisions: [ARCHITECTURE.md](ARCHITECTURE
 
 Live site: https://interview-simulator-ruddy.vercel.app/
 
-For deployment commit: Includes Avi's stacked PRs
+Deployment commit
