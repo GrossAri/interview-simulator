@@ -29,7 +29,7 @@ export default function InterviewReplay({ chapters }: { chapters: Chapter[] }) {
   };
 
   return (
-    <section className="card mt-8 p-6 sm:p-8" aria-label="Interview replay">
+    <section id="replay" className="card mt-8 scroll-mt-24 p-6 sm:p-8" aria-label="Interview replay">
       <p className="eyebrow">Breakdown</p>
       <h2 className="mt-1 text-2xl font-semibold text-ink">Replay the interview</h2>
       <p className="mt-1 text-sm text-ink/55">

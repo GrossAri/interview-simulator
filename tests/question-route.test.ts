@@ -115,7 +115,7 @@ describe("follow-ups (I3, check 4)", () => {
     model("follow_up");
     const { body } = await post();
     const call = lastCall();
-    expect(call.promptVersion).toBe("interviewer-next.v2");
+    expect(call.promptVersion).toBe("interviewer-next.v3");
     expect(call.step).toBe("follow_up");
     expect(call.input).toContain("Priya");
     expect(call.input).toContain("30 percent");
