@@ -17,20 +17,87 @@
     danger    destructive buttons, REC       danger-fg error text on dark backgrounds
     stage     the video-call stage (always dark, like a call)
 
-  Shape and material are tokens too (--r-*, --card-*, --btn-*, --canvas-image), so a palette can change the look,
-  not only the colours: "dark" and "light" are flat with sharp corners; "glass" is frosted, rounded panels over
-  a soft colour backdrop. Avatars and status dots are always round.
-  Type:  font-display (Fraunces) for titles, font-sans (IBM Plex Sans) for text, font-mono (IBM Plex Mono) for
-         labels and stamps.
-  Components (utilities below): card, card-pad, page-title, eyebrow, marker, hatch, btn-primary, btn-secondary,
-         btn-success, btn-danger, field, pill.
+    edge      thin panel borders             violet    the second glow, the AI orb
+
+  Shape and material are tokens too (--r-*, --card-*, --btn1-*, --btn2-bg, --canvas-image), so a palette can change
+  the look, not only the colours. "glass" (the default) is dark glassmorphism: frosted see-through panels with thin
+  light edges over a violet and cyan glow, pill-shaped buttons, one glowing cyan main button per screen.
+  "dark" and "light" are flat with sharp corners. Avatars and status dots are always round.
+  Type:  Geist for text and titles (font-sans; font-display is the same font), Geist Mono (font-mono) only for
+         numbers and times.
+  Components (utilities below): glass, card, card-pad, page-title, eyebrow, marker, hatch, btn (the shared shape)
+         with btn-primary, btn-secondary, btn-ghost, btn-success, btn-danger; field, pill.
 */
 
 /* dark: classes only apply under a .dark class, which the app never sets: themes come from the palettes below. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Palette "dark" (the default; Avi, Dec 17). */
+/* Palette "glass" (dark glassmorphism, the default since Dec 18; ui-revamp/theme-spec.md section 3):
+   a near-black base with a violet glow top-left and a cyan glow bottom-right, frosted see-through panels with
+   thin light edges, one glowing cyan main button per screen, pill-shaped controls. */
 :root,
+[data-theme="glass"] {
+  color-scheme: dark;
+  --canvas: #070a12;
+  --surface: rgb(255 255 255 / 0.1); /* glass-strong */
+  --raised: rgb(255 255 255 / 0.05); /* glass */
+  --fg: #e8ecf5;
+  --on-fg: #070a12;
+  --accent: #22d3ee;
+  --info: #9aa3b5;
+  --success: #34d399;
+  --danger: #ff6b5e;
+  --danger-fg: #ff8a80;
+  --stage: rgb(255 255 255 / 0.04);
+  --edge: rgb(255 255 255 / 0.1);
+  --violet: #8b5cf6;
+
+  --r-sm: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-card: 16px;
+  --r-btn: 9999px;
+  --r-field: 12px;
+  --r-pill: 9999px;
+  --canvas-image:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(139 92 246 / 0.3), transparent 60%),
+    radial-gradient(50rem 40rem at 110% 100%, rgb(34 211 238 / 0.22), transparent 60%);
+  --card-bg: var(--raised);
+  --card-border: var(--edge);
+  --card-blur: 16px;
+  --card-shadow: 0 8px 32px rgb(0 0 0 / 0.5);
+  --btn1-bg: var(--accent);
+  --btn1-hover: var(--accent);
+  --btn1-glow: 0 0 20px rgb(34 211 238 / 0.45);
+  --btn1-glow-hover: 0 0 28px rgb(34 211 238 / 0.6);
+  --btn2-bg: var(--raised);
+}
+
+/* The flat look shared by the "dark" and "light" palettes (glass, above, is the default). */
+[data-theme="dark"],
+[data-theme="light"] {
+  --r-sm: 2px;
+  --r-lg: 3px;
+  --r-xl: 4px;
+  --r-card: 2px;
+  --r-btn: 3px;
+  --r-field: 3px;
+  --canvas-image: none;
+  --card-bg: var(--raised);
+  --card-border: transparent;
+  --card-blur: 0px;
+  --card-shadow: none;
+  --btn2-bg: transparent;
+  --edge: color-mix(in srgb, var(--fg) 15%, transparent);
+  --violet: var(--info);
+  --r-pill: var(--r-sm);
+  --btn1-bg: var(--fg);
+  --btn1-hover: var(--info);
+  --btn1-glow: none;
+  --btn1-glow-hover: none;
+}
+
+/* Palette "dark" (Avi, Dec 17): set NEXT_PUBLIC_THEME=dark. */
 [data-theme="dark"] {
   color-scheme: dark;
   --canvas: #161b22;
@@ -76,43 +143,10 @@
   --stage: #0d1117;
 }
 
-/* Palette "glass" (liquid glass, Avi Dec 18): frosted, rounded panels floating over a soft colour backdrop.
-   NEXT_PUBLIC_THEME=glass. */
-[data-theme="glass"] {
-  color-scheme: dark;
-  --canvas: #0b1020;
-  --surface: rgb(255 255 255 / 0.08);
-  --raised: rgb(255 255 255 / 0.14);
-  --fg: #f5f7fb;
-  --on-fg: #0b0d12;
-  --accent: #ffc56b;
-  --info: #a9cdf5;
-  --success: #7fe0ac;
-  --danger: #e0604c;
-  --danger-fg: #ff9a87;
-  --stage: rgb(6 9 18 / 0.75);
-
-  --r-sm: 10px;
-  --r-lg: 16px;
-  --r-xl: 22px;
-  --r-card: 28px;
-  --r-btn: 9999px;
-  --r-field: 14px;
-  --canvas-image:
-    radial-gradient(40rem 30rem at 12% 8%, rgb(94 92 230 / 0.55), transparent 70%),
-    radial-gradient(36rem 28rem at 88% 22%, rgb(255 140 90 / 0.38), transparent 70%),
-    radial-gradient(44rem 34rem at 50% 100%, rgb(48 176 199 / 0.4), transparent 70%);
-  --card-bg: rgb(255 255 255 / 0.14);
-  --card-border: rgb(255 255 255 / 0.35);
-  --card-blur: 40px;
-  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 20px 50px rgb(0 0 0 / 0.35);
-  --btn2-bg: rgb(255 255 255 / 0.1);
-}
-
 @theme inline {
   --font-sans: var(--font-body);
   --font-mono: var(--font-code);
-  --font-display: var(--font-title);
+  --font-display: var(--font-body); /* titles use Geist too; kept so font-display classes still work */
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -125,6 +159,8 @@
   --color-danger: var(--danger);
   --color-danger-fg: var(--danger-fg);
   --color-stage: var(--stage);
+  --color-edge: var(--edge);
+  --color-violet: var(--violet);
 
   --radius-sm: var(--r-sm);
   --radius-md: var(--r-sm);
@@ -147,23 +183,27 @@ body {
 }
 
 /* Components, as Tailwind v4 utilities so they combine with other classes. */
-@utility card {
-  border-radius: var(--r-card);
+/* A frosted see-through panel with a thin light edge (flat in the dark and light palettes). */
+@utility glass {
   background: var(--card-bg);
   outline: 1px solid var(--card-border);
   outline-offset: -1px;
   box-shadow: var(--card-shadow);
-  -webkit-backdrop-filter: blur(var(--card-blur)) saturate(1.8);
-  backdrop-filter: blur(var(--card-blur)) saturate(1.8);
+  -webkit-backdrop-filter: blur(var(--card-blur)) saturate(1.4);
+  backdrop-filter: blur(var(--card-blur)) saturate(1.4);
+}
+@utility card {
+  @apply glass;
+  border-radius: var(--r-card);
 }
 @utility card-pad {
   @apply p-5 sm:p-6;
 }
 @utility eyebrow {
-  @apply font-mono text-[11px] tracking-[0.12em] text-info uppercase;
+  @apply text-[13px] font-medium text-info;
 }
 @utility page-title {
-  @apply relative pb-4 font-display text-[2.6rem] leading-[1.05] font-semibold tracking-tight [font-variation-settings:"SOFT"_50] text-fg after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-14 after:bg-accent sm:text-5xl;
+  @apply font-display text-[2rem] leading-[1.1] font-semibold tracking-tight text-fg sm:text-[2.75rem];
 }
 /* A highlighter stroke behind a word or two. */
 @utility marker {
@@ -183,24 +223,28 @@ body {
     color-mix(in srgb, var(--info) 35%, transparent) 4px 6px
   );
 }
+/* Buttons: one shared btn shape; the variants only add colour. At most one btn-primary per screen. */
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-5 py-2.5 text-[15px] font-medium tracking-tight transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40;
 }
 @utility btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-fg text-on-fg hover:bg-info;
+  @apply btn bg-[var(--btn1-bg)] text-on-fg shadow-[var(--btn1-glow)] hover:bg-[var(--btn1-hover)] hover:shadow-[var(--btn1-glow-hover)];
 }
 @utility btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-fg/30 bg-[var(--btn2-bg)] text-fg backdrop-blur-[var(--card-blur)] hover:border-fg hover:bg-surface;
+  @apply btn glass text-fg outline-edge hover:bg-surface;
+}
+@utility btn-ghost {
+  @apply btn text-info hover:text-fg;
 }
 @utility btn-danger {
-  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-danger text-white hover:brightness-110;
+  @apply btn bg-danger/90 text-white hover:bg-danger;
 }
 @utility btn-success {
-  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-success text-on-fg hover:brightness-110;
+  @apply btn bg-success text-on-fg hover:brightness-110;
 }
 @utility field {
-  @apply w-full rounded-[var(--r-field)] border border-fg/25 bg-surface px-3.5 py-2.5 text-fg placeholder:text-fg/40 focus:border-fg focus:ring-2 focus:ring-accent/30 focus:outline-none;
+  @apply w-full rounded-[var(--r-field)] border border-edge bg-raised px-4 py-3 text-[15px] text-fg placeholder:text-info focus:border-accent focus:outline-none;
 }
 @utility pill {
-  @apply inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 font-mono text-[10.5px] tracking-wide whitespace-nowrap uppercase;
+  @apply inline-flex items-center gap-1.5 rounded-[var(--r-pill)] border border-transparent bg-surface px-2.5 py-0.5 text-[13px] whitespace-nowrap text-info;
 }

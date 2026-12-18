@@ -20,6 +20,8 @@ const TOKENS = [
   ["danger", "destructive, REC"],
   ["danger-fg", "error text"],
   ["stage", "the call stage"],
+  ["edge", "thin panel borders"],
+  ["violet", "second glow, AI orb"],
 ] as const;
 
 // Literal class names, so Tailwind generates them.
@@ -35,6 +37,8 @@ const SWATCH: Record<(typeof TOKENS)[number][0], string> = {
   danger: "bg-danger",
   "danger-fg": "bg-danger-fg",
   stage: "bg-stage",
+  edge: "bg-edge",
+  violet: "bg-violet",
 };
 
 export default async function Design() {
@@ -47,7 +51,7 @@ export default async function Design() {
           <p className="eyebrow">Design language</p>
           <h1 className="page-title mt-2">Tokens and components</h1>
         </div>
-        <ThemePreview themes={["dark", "light", "glass"]} />
+        <ThemePreview themes={["glass", "dark", "light"]} />
       </div>
       <p className="mt-4 max-w-2xl text-fg/70">
         Every colour comes from these tokens (<code className="font-mono text-sm">src/app/globals.css</code>). Use
@@ -73,9 +77,9 @@ export default async function Design() {
 
       <section className="card card-pad mt-6">
         <p className="eyebrow">Type</p>
-        <p className="mt-3 font-display text-4xl font-semibold tracking-tight">Fraunces for titles</p>
-        <p className="mt-2 text-lg">IBM Plex Sans for text. The quick brown fox jumps over the lazy dog.</p>
-        <p className="mt-2 font-mono text-sm tracking-wide uppercase">IBM Plex Mono for labels · 0:41 / 1:48</p>
+        <p className="mt-3 text-4xl font-semibold tracking-tight">Geist for titles</p>
+        <p className="mt-2 text-lg">Geist for text. The quick brown fox jumps over the lazy dog.</p>
+        <p className="mt-2 font-mono text-sm">Geist Mono for numbers and times · 0:41 / 1:48 · 7.5 / 10</p>
         <p className="mt-4 text-fg">
           A <span className="marker">marker</span> highlight, and <span className="text-info">info text</span>,{" "}
           <span className="text-success">success text</span>, <span className="text-accent">accent text</span>,{" "}
@@ -88,6 +92,7 @@ export default async function Design() {
         <div className="mt-4 flex flex-wrap gap-3">
           <button className="btn-primary">btn-primary</button>
           <button className="btn-secondary">btn-secondary</button>
+          <button className="btn-ghost">btn-ghost</button>
           <button className="btn-success">btn-success</button>
           <button className="btn-danger">btn-danger</button>
           <button className="btn-primary" disabled>
