@@ -33,6 +33,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // The palette from globals.css: "dark" (default) or "light". Change it without touching components.
+      data-theme={process.env.NEXT_PUBLIC_THEME ?? "dark"}
       className={`${plexSans.variable} ${plexMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>

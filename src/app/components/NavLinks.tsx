@@ -9,7 +9,7 @@ export default function NavLinks({ isStaff }: { isStaff: boolean }) {
   const links = [
     { href: "/setup", label: "New interview", short: "New" },
     { href: "/history", label: "History", short: "History" },
-    ...(isStaff ? [{ href: "/team", label: "Team view", short: "Team" }] : []),
+    ...(isStaff ? [{ href: "/team", label: "Team view", short: "Team" }, { href: "/design", label: "Design", short: "Design" }] : []),
   ];
   return (
     <nav className="flex min-w-0 items-center gap-0.5 sm:gap-1">
