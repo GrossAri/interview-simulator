@@ -1,4 +1,5 @@
 import "server-only";
+import type { Word } from "./measures";
 import { isUuid, type Interview } from "./interviews";
 
 type Status = Interview["status"];
@@ -21,6 +22,7 @@ export type ViewTurn = {
   time_to_start_ms: number | null;
   answered_at: string | null;
   voice?: VoiceSummary | null; // extra; absent until migration 005 is run
+  words?: Word[] | null; // word timestamps from speech-to-text (for the highlighted transcript and player)
   audioUrl: string | null;
 };
 

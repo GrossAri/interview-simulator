@@ -13,6 +13,8 @@ import type { AnswerNote } from "@/lib/report";
 import { formatDateET, loadInterviewView, STATUS_LABEL, STATUS_STYLE, type AiCall, type ViewTurn } from "@/lib/view";
 import { describeVoice, type VoiceSummary } from "@/lib/voice";
 import SignedInShell from "../../SignedInShell";
+import AnswerPlayer, { type AnswerClip } from "./AnswerPlayer";
+import InterviewReplay, { type Chapter } from "./InterviewReplay";
 import RatingForm from "./RatingForm";
 import ReportGenerator from "./ReportGenerator";
 
@@ -35,6 +37,10 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
   const answered = turns.filter((t) => t.transcript);
   const notes = new Map((report?.answer_notes ?? []).map((n) => [n.turn_id, n]));
   const answerNumber = new Map(answered.map((t, i) => [t.id, i + 1]));
+  const chapters: Chapter[] = answered.map((t, i) => {
+    const note = notes.get(t.id) ?? null;
+    return { id: t.id, number: i + 1, followUp: t.kind === "follow_up", question: t.question_text, clip: clipOf(t, note), ...labelsOf(note) };
+  });
 
   return (
     <SignedInShell>
@@ -111,6 +117,8 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
         </p>
       )}
 
+      {chapters.some((c) => c.clip.audioUrl) && <InterviewReplay chapters={chapters} />}
+
       <div className="mt-8 flex flex-col gap-6">
         {turns.map((t) => (
           <AnswerCard key={t.id} turn={t} number={answerNumber.get(t.id) ?? null} note={notes.get(t.id) ?? null} />
@@ -151,6 +159,30 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
   );
 }
 
+// What the answer player needs from a saved turn and its report note.
+function clipOf(turn: ViewTurn, note: AnswerNote | null): AnswerClip {
+  return {
+    audioUrl: turn.audioUrl,
+    transcript: turn.transcript ?? "",
+    words: turn.words ?? null,
+    lengthMs: turn.answer_length_ms,
+    rambling: note ? { flagged: note.rambling.flagged, quote: note.rambling.quote } : null,
+  };
+}
+
+// The short labels on a replay chapter, from the report's measures.
+function labelsOf(note: AnswerNote | null): { labels: string[]; flagged: boolean } {
+  if (!note) return { labels: [], flagged: false };
+  const m = note.measures;
+  const labels: string[] = [];
+  if (m.fillerCount) labels.push(`${m.fillerCount} filler${m.fillerCount === 1 ? "" : "s"}`);
+  if (note.rambling.flagged) labels.push("Rambling");
+  if (m.flags.slowStart) labels.push("Slow start");
+  if (m.delivery.longPauses) labels.push(`${m.delivery.longPauses} long pause${m.delivery.longPauses === 1 ? "" : "s"}`);
+  if (m.flags.length) labels.push(m.flags.length === "short" ? "Short" : "Long");
+  return { labels, flagged: m.flags.fillers || note.rambling.flagged || m.flags.slowStart || !!m.flags.length };
+}
+
 function AnswerCard({ turn, number, note }: { turn: ViewTurn; number: number | null; note: AnswerNote | null }) {
   const label = turn.kind === "follow_up" ? "Follow-up" : "Question";
   return (
@@ -178,15 +210,8 @@ function AnswerCard({ turn, number, note }: { turn: ViewTurn; number: number | n
 
       {turn.transcript && (
         <div className="mt-4 flex flex-col gap-3">
-          {turn.audioUrl ? (
-            <audio controls preload="none" src={turn.audioUrl} className="w-full" />
-          ) : (
-            turn.audio_path && <p className="text-sm text-[#f08a78]">The audio could not be loaded.</p>
-          )}
-          <details open={!note}>
-            <summary className="cursor-pointer text-sm text-ink/55">Full transcript</summary>
-            <p className="mt-2 whitespace-pre-wrap text-ink">{turn.transcript}</p>
-          </details>
+          {!turn.audioUrl && turn.audio_path && <p className="text-sm text-[#f08a78]">The audio could not be loaded.</p>}
+          <AnswerPlayer clip={clipOf(turn, note)} />
         </div>
       )}
     </article>

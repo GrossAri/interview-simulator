@@ -68,11 +68,43 @@ const sentenceStart = (s: string) => /[.!?]/.test(s);
 // Counts the spec's filler words in a transcript: "um", "uh", "like" (as filler), "you know", "I mean",
 // "sort of", "kind of", "basically". Variants such as "umm", "uhh" and "uhm" count as "um"/"uh".
 export function countFillers(text: string): { total: number; byFiller: Partial<Record<FillerName, number>> } {
+  const { byFiller } = scanFillers(text);
+  const total = Object.values(byFiller).reduce((a, b) => a + (b ?? 0), 0);
+  return { total, byFiller };
+}
+
+// Which words of the transcript are fillers, by word index (the same split as transcriptWords). For the
+// highlighted transcript and the markers on the answer player.
+export function fillerWordIndexes(text: string): Set<number> {
+  return scanFillers(text).indexes;
+}
+
+// The transcript split into the words the filler count uses, with the text between them, in order.
+export function transcriptWords(text: string): { word: string; before: string; start: number; end: number }[] {
+  const out: { word: string; before: string; start: number; end: number }[] = [];
+  const re = /[a-z0-9']+/gi;
+  let m: RegExpExecArray | null;
+  let last = 0;
+  while ((m = re.exec(text))) {
+    out.push({ word: m[0], before: text.slice(last, m.index), start: m.index, end: m.index + m[0].length });
+    last = m.index + m[0].length;
+  }
+  return out;
+}
+
+function scanFillers(text: string): { byFiller: Partial<Record<FillerName, number>>; indexes: Set<number> } {
   const t = tokenize(text);
   const byFiller: Partial<Record<FillerName, number>> = {};
-  const add = (f: FillerName) => (byFiller[f] = (byFiller[f] ?? 0) + 1);
+  const indexes = new Set<number>();
+  let at = 0;
+  const add = (f: FillerName) => {
+    byFiller[f] = (byFiller[f] ?? 0) + 1;
+    indexes.add(at);
+    if (f.includes(" ")) indexes.add(at + 1);
+  };
 
   for (let i = 0; i < t.length; i++) {
+    at = i;
     const w = t[i].word;
     const prev = i > 0 ? t[i - 1].word : "";
     const next = i + 1 < t.length ? t[i + 1].word : "";
@@ -94,8 +126,7 @@ export function countFillers(text: string): { total: number; byFiller: Partial<R
       else if (LIKE_FILLER_AFTER.has(prev)) add("like");
     }
   }
-  const total = Object.values(byFiller).reduce((a, b) => a + (b ?? 0), 0);
-  return { total, byFiller };
+  return { byFiller, indexes };
 }
 
 // Pace and pauses from the word timestamps (delivery extras).
