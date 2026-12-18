@@ -14,23 +14,23 @@ const MEASURES = ["STAR structure", "Filler words", "Time to start", "Answer len
 export default function SignIn({ searchParams }: PageProps<"/">) {
   return (
     <main className="relative flex flex-1 flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center gap-2.5 px-6 py-6 font-semibold text-zinc-900">
+      <header className="mx-auto flex w-full max-w-6xl items-center gap-2.5 px-6 py-6 font-semibold text-ink">
         <Logo size={32} /> Interview Simulator
       </header>
 
       <section className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-6 pb-16 lg:grid-cols-[1.1fr_1fr]">
         <div>
-          <p className="pill border-zinc-300 bg-zinc-50 text-zinc-700">Behavioral interview practice · by voice</p>
-          <h1 className="mt-5 font-display text-5xl leading-[1.05] text-zinc-900 sm:text-7xl">
-            Practice the interview <span className="text-teal-700 italic">out loud</span>, before it counts.
+          <p className="pill border-ink/25 bg-paper text-ink/80">Behavioral interview practice · by voice</p>
+          <h1 className="mt-5 font-display text-5xl leading-[1.05] text-ink sm:text-7xl">
+            Practice the interview <span className="text-sage italic">out loud</span>, before it counts.
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-zinc-600">
+          <p className="mt-5 max-w-xl text-lg text-ink/70">
             A realistic mock interview on a call with an AI interviewer that listens, follows up, and never cuts you off
             while you think. Then a clear report on what to fix first.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <SignInButton />
-            <span className="text-sm text-zinc-500">Free · 3 interviews a day · your recordings stay private</span>
+            <span className="text-sm text-ink/55">Free · 3 interviews a day · your recordings stay private</span>
           </div>
           {/* The URL is request data, so it is read behind a Suspense boundary (cacheComponents). */}
           <Suspense>
@@ -38,7 +38,7 @@ export default function SignIn({ searchParams }: PageProps<"/">) {
           </Suspense>
           <ul className="mt-10 flex flex-wrap gap-2">
             {MEASURES.map((m) => (
-              <li key={m} className="pill border-zinc-200 bg-zinc-50 text-zinc-600">
+              <li key={m} className="pill border-ink/15 bg-paper text-ink/70">
                 {m}
               </li>
             ))}
@@ -48,32 +48,32 @@ export default function SignIn({ searchParams }: PageProps<"/">) {
         {/* A still of the call screen */}
         <div className="card relative overflow-hidden p-4" aria-hidden>
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-zinc-900">
+            <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-ink">
               <div className="relative flex items-center justify-center">
                 
-                <span className="flex h-20 w-20 items-center justify-center rounded-full bg-zinc-900 text-2xl font-semibold text-white">
+                <span className="flex h-20 w-20 items-center justify-center rounded-full bg-ink text-2xl font-semibold text-white">
                   AI
                 </span>
               </div>
             </div>
-            <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-zinc-900">
-              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-teal-700 text-xl font-semibold text-white">
+            <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-ink">
+              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-sage text-xl font-semibold text-white">
                 You
               </span>
             </div>
           </div>
-          <div className="mt-3 space-y-2 rounded-xl bg-zinc-50 p-4 text-sm">
+          <div className="mt-3 space-y-2 rounded-xl bg-paper p-4 text-sm">
             <p>
-              <span className="font-semibold text-teal-700">Interviewer</span>{" "}
-              <span className="text-zinc-600">Tell me about a time you had to meet a tight deadline.</span>
+              <span className="font-semibold text-sage">Interviewer</span>{" "}
+              <span className="text-ink/70">Tell me about a time you had to meet a tight deadline.</span>
             </p>
             <p>
-              <span className="font-semibold text-teal-700">You</span>{" "}
-              <span className="text-zinc-600">At my internship we had two days to ship a fix for a client…</span>
+              <span className="font-semibold text-sage">You</span>{" "}
+              <span className="text-ink/70">At my internship we had two days to ship a fix for a client…</span>
             </p>
             <p>
-              <span className="font-semibold text-teal-700">Interviewer</span>{" "}
-              <span className="text-zinc-600">You said two days. What did you cut to make that work?</span>
+              <span className="font-semibold text-sage">Interviewer</span>{" "}
+              <span className="text-ink/70">You said two days. What did you cut to make that work?</span>
             </p>
           </div>
         </div>
@@ -82,9 +82,9 @@ export default function SignIn({ searchParams }: PageProps<"/">) {
       <section className="mx-auto grid w-full max-w-6xl gap-4 px-6 pb-16 sm:grid-cols-3">
         {STEPS.map(([n, title, text]) => (
           <div key={n} className="card card-pad">
-            <p className="font-mono text-sm text-teal-700">{n}</p>
-            <p className="mt-2 text-lg font-semibold text-zinc-900">{title}</p>
-            <p className="mt-1 text-sm text-zinc-500">{text}</p>
+            <p className="font-mono text-sm text-sage">{n}</p>
+            <p className="mt-2 text-lg font-semibold text-ink">{title}</p>
+            <p className="mt-1 text-sm text-ink/55">{text}</p>
           </div>
         ))}
       </section>

@@ -486,7 +486,7 @@ export default function InterviewClient({
       ? "animate-pulse bg-blue-500"
       : phase === "recording"
         ? "animate-pulse bg-red-500"
-        : "bg-zinc-300 dark:bg-zinc-500";
+        : "bg-ink/20";
   const elapsed = debug ? debugElapsed : recorder.elapsedMs;
   const warn = phase === "recording" && elapsed >= WARN_MS;
 
@@ -519,11 +519,11 @@ export default function InterviewClient({
   if (phase === "ended") {
     return (
       <section className="card mx-auto mt-10 max-w-xl p-8 text-center" role="status">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-2xl text-teal-700">✓</div>
-        <h2 className="mt-4 text-2xl font-bold text-zinc-900">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-2xl text-sage">✓</div>
+        <h2 className="mt-4 text-2xl font-bold text-ink">
           {endedStatus === "completed" ? "Interview complete" : "Interview ended early"}
         </h2>
-        <p className="mt-2 text-zinc-600">
+        <p className="mt-2 text-ink/70">
           Your answers are saved. Your feedback report is being written now; it usually takes under a minute.
         </p>
         <Link href={`/report/${interviewId}`} className="btn-primary mt-6 px-6 py-3 text-base">
@@ -563,12 +563,12 @@ export default function InterviewClient({
         </div>
 
         <div className="card flex flex-wrap items-center justify-center gap-3 px-4 py-3">
-          <span className="flex min-w-44 items-center gap-2 text-sm text-zinc-600" aria-live="polite">
+          <span className="flex min-w-44 items-center gap-2 text-sm text-ink/70" aria-live="polite">
             <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
             {speaker || "\u00a0"}
           </span>
           <span
-            className={`rounded-lg bg-zinc-100 px-3 py-1.5 font-mono text-base tabular-nums ${warn ? "text-amber-700" : "text-zinc-800"}`}
+            className={`rounded-lg bg-ink/[0.05] px-3 py-1.5 font-mono text-base tabular-nums ${warn ? "text-amber-700" : "text-ink"}`}
             aria-label="Time used"
           >
             {clock(phase === "recording" ? elapsed : 0)} / {clock(LIMIT_MS)}
@@ -588,7 +588,7 @@ export default function InterviewClient({
         )}
         {phase === "blocked" && (
           <div className="card card-pad text-center">
-            <p className="text-zinc-800">Your browser held back the sound. Click to hear the question.</p>
+            <p className="text-ink">Your browser held back the sound. Click to hear the question.</p>
             <button onClick={play} className="btn-primary mt-3">
               ▶ Play question
             </button>
@@ -623,20 +623,20 @@ export default function InterviewClient({
 
       {/* Side panel: progress and the conversation, both speakers. */}
       <aside className="card flex min-h-[28rem] flex-col overflow-hidden lg:min-h-0">
-        <div className="border-b border-zinc-200 p-4">
+        <div className="border-b border-ink/15 p-4">
           <div className="flex items-center justify-between">
             <p className="eyebrow">
               {question ? `Question ${question.questionNumber} of ${question.total}` : "Starting"}
-              {question && question.followUp > 0 && <span className="text-teal-700"> · follow-up</span>}
+              {question && question.followUp > 0 && <span className="text-sage"> · follow-up</span>}
             </p>
-            <p className="text-xs text-zinc-500">Transcript</p>
+            <p className="text-xs text-ink/55">Transcript</p>
           </div>
           {question && (
             <div className="mt-2.5 flex gap-1" aria-hidden>
               {Array.from({ length: question.total }, (_, i) => (
                 <span
                   key={i}
-                  className={`h-1.5 flex-1 rounded-full ${i < question.questionNumber ? "bg-teal-600" : "bg-zinc-200"}`}
+                  className={`h-1.5 flex-1 rounded-full ${i < question.questionNumber ? "bg-sage" : "bg-ink/10"}`}
                 />
               ))}
             </div>
@@ -653,7 +653,7 @@ export default function InterviewClient({
             ),
           )}
           {phase === "thinking" && <Typing who="interviewer" />}
-          {phase === "uploading" && <p className="text-center text-xs text-zinc-500">Saving your answer…</p>}
+          {phase === "uploading" && <p className="text-center text-xs text-ink/55">Saving your answer…</p>}
           {phase === "recording" && !debug && (
             <Bubble
               who="you"
@@ -681,7 +681,7 @@ export default function InterviewClient({
           </div>
         )}
         {phase === "recording" && !debug && (
-          <p className="border-t border-zinc-200 px-4 py-2 text-[11px] text-zinc-500">
+          <p className="border-t border-ink/15 px-4 py-2 text-[11px] text-ink/55">
             Live text is on screen only. The saved transcript is made from your recording.
           </p>
         )}
@@ -696,7 +696,7 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
     <div className={`flex gap-2.5 ${mine ? "flex-row-reverse" : ""}`}>
       <span
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ${
-          mine ? "bg-teal-700" : "bg-zinc-900"
+          mine ? "bg-sage" : "bg-ink"
         }`}
       >
         {mine ? "You" : "AI"}
@@ -704,8 +704,8 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
       <div
         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
           mine
-            ? `rounded-tr-sm bg-teal-50 text-zinc-800 border border-teal-100 ${live ? "border border-dashed border-teal-300" : ""}`
-            : "rounded-tl-sm bg-zinc-100 text-zinc-800"
+            ? `rounded-tr-sm bg-sage/10 text-ink border border-sage/30 ${live ? "border border-dashed border-sage/40" : ""}`
+            : "rounded-tl-sm bg-ink/[0.05] text-ink"
         }`}
       >
         {text}
@@ -717,12 +717,12 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
 function Typing({ who }: { who: "interviewer" | "you" }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-900 text-[11px] font-semibold text-white">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">
         {who === "you" ? "You" : "AI"}
       </span>
-      <span className="flex gap-1 rounded-2xl rounded-tl-sm bg-zinc-100 px-3.5 py-3" aria-label="typing">
+      <span className="flex gap-1 rounded-2xl rounded-tl-sm bg-ink/[0.05] px-3.5 py-3" aria-label="typing">
         {[0, 150, 300].map((d) => (
-          <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400" style={{ animationDelay: `${d}ms` }} />
+          <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink/40" style={{ animationDelay: `${d}ms` }} />
         ))}
       </span>
     </div>

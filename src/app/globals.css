@@ -12,48 +12,67 @@
   --font-display: var(--font-instrument-serif);
 }
 
+/* Palette (Avi, Dec 17): paper, ink, and three accents. Sharp corners: only avatars and dots are round. */
+@theme {
+  --color-paper: #f7f5f0;
+  --color-sheet: #fcfbf8;
+  --color-ink: #161b22;
+  --color-amber: #d99b26;
+  --color-navy: #2d5377;
+  --color-sage: #2c664c;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+}
+
 html {
   color-scheme: light;
-  background: #f6f5f1;
+  background: #f7f5f0;
 }
 
 body {
-  color: #18181b;
-  background: #f6f5f1;
+  color: #161b22;
+  background: #f7f5f0;
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Shared styles, as Tailwind v4 utilities so they combine with other classes. */
 @utility card {
-  @apply rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04)];
+  @apply rounded-sm border border-ink/15 bg-sheet;
 }
 @utility card-pad {
   @apply p-5 sm:p-6;
 }
 @utility eyebrow {
-  @apply text-xs font-medium tracking-wide text-teal-700 uppercase;
+  @apply font-mono text-[11px] tracking-[0.12em] text-navy uppercase;
 }
 @utility page-title {
-  @apply font-display text-4xl leading-tight text-zinc-900 sm:text-[2.6rem];
+  @apply relative pb-4 font-display text-[2.75rem] leading-[1.05] text-ink after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-14 after:bg-amber sm:text-5xl;
+}
+/* A highlighter stroke behind a word or two. */
+@utility marker {
+  @apply bg-[linear-gradient(transparent_58%,rgb(217_155_38/0.55)_58%,rgb(217_155_38/0.55)_92%,transparent_92%)] px-1;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
 }
 @utility btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-zinc-900 text-white hover:bg-zinc-700;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-ink text-paper hover:bg-navy;
 }
 @utility btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-ink/30 bg-transparent text-ink hover:border-ink hover:bg-sheet;
 }
 @utility btn-danger {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-red-600 text-white hover:bg-red-700;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-[#a63d2f] text-paper hover:bg-[#8c3226];
 }
 @utility btn-success {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-teal-700 text-white hover:bg-teal-800;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-sage text-paper hover:bg-[#23523d];
 }
 @utility field {
-  @apply w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-zinc-900 placeholder:text-zinc-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 focus:outline-none;
+  @apply w-full rounded-lg border border-ink/25 bg-sheet px-3.5 py-2.5 text-ink placeholder:text-ink/40 focus:border-ink focus:ring-2 focus:ring-amber/30 focus:outline-none;
 }
 @utility pill {
-  @apply inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap;
+  @apply inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 font-mono text-[10.5px] tracking-wide whitespace-nowrap uppercase;
 }

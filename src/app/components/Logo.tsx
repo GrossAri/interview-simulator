@@ -2,7 +2,7 @@
 export default function Logo({ size = 32 }: { size?: number }) {
   return (
     <span
-      className="inline-flex items-center justify-center rounded-xl bg-zinc-900"
+      className="inline-flex items-center justify-center rounded-xl bg-ink"
       style={{ width: size, height: size }}
       aria-hidden
     >

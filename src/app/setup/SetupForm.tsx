@@ -141,11 +141,11 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
 
         <section className="card card-pad">
           <p className="eyebrow">Step 1 · The job</p>
-          <h2 className="mt-1 text-lg font-semibold text-zinc-900">What are you interviewing for?</h2>
+          <h2 className="mt-1 text-lg font-semibold text-ink">What are you interviewing for?</h2>
           <div className="mt-5 flex flex-col gap-5">
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">
-                Target role <span className="font-normal text-zinc-500">(optional)</span>
+                Target role <span className="font-normal text-ink/55">(optional)</span>
               </span>
               <input name="target_role" maxLength={100} placeholder="For example: Software engineering intern" className="field" />
             </label>
@@ -155,7 +155,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
 
         <section className="card card-pad">
           <p className="eyebrow">Step 2 · Length</p>
-          <h2 className="mt-1 text-lg font-semibold text-zinc-900">How long should it be?</h2>
+          <h2 className="mt-1 text-lg font-semibold text-ink">How long should it be?</h2>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {[
               ["short", "Short", "3 questions · about 10 minutes", false],
@@ -163,12 +163,12 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             ].map(([value, title, sub, checked]) => (
               <label
                 key={value as string}
-                className="flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-300 has-[:checked]:border-zinc-900 has-[:checked]:bg-zinc-50"
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-ink/15 bg-sheet p-4 transition hover:border-ink/25 has-[:checked]:border-ink has-[:checked]:bg-amber/10"
               >
-                <input type="radio" name="length" value={value as string} defaultChecked={checked as boolean} className="mt-1 accent-zinc-900" />
+                <input type="radio" name="length" value={value as string} defaultChecked={checked as boolean} className="mt-1 accent-[#161b22]" />
                 <span>
-                  <span className="block font-semibold text-zinc-900">{title}</span>
-                  <span className="text-sm text-zinc-500">{sub}</span>
+                  <span className="block font-semibold text-ink">{title}</span>
+                  <span className="text-sm text-ink/55">{sub}</span>
                 </span>
               </label>
             ))}
@@ -177,7 +177,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
 
         <section className="card card-pad">
           <p className="eyebrow">Step 3 · Microphone</p>
-          <h2 className="mt-1 text-lg font-semibold text-zinc-900">Make sure we can hear you</h2>
+          <h2 className="mt-1 text-lg font-semibold text-ink">Make sure we can hear you</h2>
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <button
               type="button"
@@ -188,17 +188,17 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
               {mic.state === "idle" ? "Test microphone" : "Test again"}
             </button>
             <div
-              className="h-2.5 w-56 overflow-hidden rounded-full bg-zinc-200"
+              className="h-2.5 w-56 overflow-hidden rounded-full bg-ink/10"
               role="meter"
               aria-label="Microphone level"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(level * 100)}
             >
-              <div className="h-full rounded-full bg-teal-600 transition-[width] duration-75" style={{ width: `${level * 100}%` }} />
+              <div className="h-full rounded-full bg-sage transition-[width] duration-75" style={{ width: `${level * 100}%` }} />
             </div>
             <span
-              className={`text-sm ${mic.state === "heard" ? "font-medium text-teal-700" : ["blocked", "missing", "error"].includes(mic.state) ? "text-red-700" : "text-zinc-500"}`}
+              className={`text-sm ${mic.state === "heard" ? "font-medium text-sage" : ["blocked", "missing", "error"].includes(mic.state) ? "text-red-700" : "text-ink/55"}`}
             >
               {mic.state === "heard" && "✓ "}
               {micText[mic.state]}
@@ -238,9 +238,9 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
 
       <aside className="card card-pad flex flex-col gap-5 lg:sticky lg:top-24">
         <div>
-          <span className="pill border-zinc-300 bg-zinc-50 text-zinc-700">Behavioral interview</span>
-          <h2 className="mt-3 text-lg font-semibold text-zinc-900">What to expect</h2>
-          <ul className="mt-3 space-y-2.5 text-sm text-zinc-600">
+          <span className="pill border-ink/25 bg-paper text-ink/80">Behavioral interview</span>
+          <h2 className="mt-3 text-lg font-semibold text-ink">What to expect</h2>
+          <ul className="mt-3 space-y-2.5 text-sm text-ink/70">
             {[
               "The interviewer speaks each question, then you answer out loud.",
               "Take your time: pauses never cut you off. Press Done answering (or Space) when you finish.",
@@ -249,7 +249,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
               "Your report is ready about a minute after you finish.",
             ].map((t) => (
               <li key={t} className="flex gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sage" />
                 {t}
               </li>
             ))}
@@ -279,7 +279,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             </p>
           )}
           {!canStart && !pending && supported && !capReached && (
-            <p className="mt-2 text-center text-xs text-zinc-500">Start unlocks once the microphone check hears you.</p>
+            <p className="mt-2 text-center text-xs text-ink/55">Start unlocks once the microphone check hears you.</p>
           )}
         </div>
       </aside>

@@ -44,7 +44,7 @@ export default function ReportGenerator({ interviewId }: { interviewId: string }
       <div className="flex items-center gap-3 rounded-lg border p-6" aria-live="polite">
         <span className="h-3 w-3 animate-pulse rounded-full bg-amber-500" />
         <p>
-          Writing your report… <span className="text-zinc-500">({seconds} s, usually under a minute)</span>
+          Writing your report… <span className="text-ink/55">({seconds} s, usually under a minute)</span>
         </p>
       </div>
     );

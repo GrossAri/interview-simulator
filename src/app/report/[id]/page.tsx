@@ -45,17 +45,17 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
             {STATUS_LABEL[interview.status]}
           </span>
           {interview.deleted_by_user_at && (
-            <span className="pill border-zinc-300 bg-white text-zinc-600">
+            <span className="pill border-ink/25 bg-sheet text-ink/70">
               Deleted by user {formatDateET(interview.deleted_by_user_at)}
             </span>
           )}
         </div>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-ink/55">
           Behavioral · {interview.target_role ?? "No target role"} · {interview.length === "short" ? "Short" : "Standard"} (
           {QUESTION_COUNT[interview.length]} questions) · {formatDateET(interview.started_at)}
         </p>
         {!isOwner && (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-ink/55">
             Interviewee: <b>{interview.owner?.name ?? "–"}</b> ({interview.owner?.email ?? interview.owner_id})
           </p>
         )}
@@ -71,29 +71,29 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
           )}
         </p>
       ) : !answered.length ? (
-        <p className="card mt-6 p-4 text-zinc-600">
+        <p className="card mt-6 p-4 text-ink/70">
           {interview.status === "failed"
             ? "This interview failed before any answer was saved, so there is no report."
             : "No answers were given in this interview, so there is nothing to report."}
         </p>
       ) : report ? (
-        <section className="card mt-8 border-zinc-300 p-6 sm:p-8">
+        <section className="card mt-8 border-ink/25 p-6 sm:p-8">
           <p className="eyebrow">Start here</p>
-          <h2 className="mt-1 text-2xl font-bold text-zinc-900">Top 3 things to fix</h2>
+          <h2 className="mt-1 text-2xl font-bold text-ink">Top 3 things to fix</h2>
           <ol className="mt-5 grid gap-4 md:grid-cols-3">
             {report.top_fixes.map((f, i) => (
-              <li key={i} className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-white">
+              <li key={i} className="flex flex-col gap-2 rounded-xl border border-ink/15 bg-paper p-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-sm font-bold text-white">
                   {i + 1}
                 </span>
                 <div>
                   <p className="font-semibold">
                     {f.title}{" "}
-                    <a href={`#answer-${f.answer}`} className="text-sm font-normal text-zinc-500 underline">
+                    <a href={`#answer-${f.answer}`} className="text-sm font-normal text-ink/55 underline">
                       Answer {f.answer}
                     </a>
                   </p>
-                  <p className="mt-1 text-zinc-600">{f.detail}</p>
+                  <p className="mt-1 text-ink/70">{f.detail}</p>
                 </div>
               </li>
             ))}
@@ -119,13 +119,13 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
 
       {report && (
         <section className="card mt-8 p-6">
-          <h2 className="text-lg font-semibold text-zinc-900">Rate this report</h2>
+          <h2 className="text-lg font-semibold text-ink">Rate this report</h2>
           {isOwner ? (
             <div className="mt-3">
               <RatingForm reportId={report.id} saved={rating} />
             </div>
           ) : (
-            <p className="mt-2 text-zinc-600">
+            <p className="mt-2 text-ink/70">
               {rating ? (
                 <>
                   Rated <b>{rating.score} / 5</b>
@@ -155,17 +155,17 @@ function AnswerCard({ turn, number, note }: { turn: ViewTurn; number: number | n
   const label = turn.kind === "follow_up" ? "Follow-up" : "Question";
   return (
     <article id={number ? `answer-${number}` : undefined} className="card scroll-mt-24 p-6">
-      <p className="text-sm text-zinc-500">
+      <p className="text-sm text-ink/55">
         {number ? `Answer ${number}` : "Not answered"} · {label}
       </p>
-      <p className="mt-1 text-lg font-semibold text-zinc-900">{turn.question_text}</p>
+      <p className="mt-1 text-lg font-semibold text-ink">{turn.question_text}</p>
 
       {note && (
         <div className="mt-4 flex flex-col gap-3">
-          <p className="text-zinc-800">{note.note}</p>
-          <blockquote className="rounded-r-lg border-l-4 border-teal-600 bg-teal-50/60 py-2 pl-4 text-zinc-800 italic">“{note.quote}”</blockquote>
+          <p className="text-ink">{note.note}</p>
+          <blockquote className="rounded-r-lg border-l-4 border-amber bg-amber/10 py-2 pl-4 text-ink italic">“{note.quote}”</blockquote>
           {note.strength && (
-            <p className="text-sm text-teal-700">
+            <p className="text-sm text-sage">
               <b>Strength:</b> {note.strength}
             </p>
           )}
@@ -184,8 +184,8 @@ function AnswerCard({ turn, number, note }: { turn: ViewTurn; number: number | n
             turn.audio_path && <p className="text-sm text-red-700">The audio could not be loaded.</p>
           )}
           <details open={!note}>
-            <summary className="cursor-pointer text-sm text-zinc-500">Full transcript</summary>
-            <p className="mt-2 whitespace-pre-wrap text-zinc-800">{turn.transcript}</p>
+            <summary className="cursor-pointer text-sm text-ink/55">Full transcript</summary>
+            <p className="mt-2 whitespace-pre-wrap text-ink">{turn.transcript}</p>
           </details>
         </div>
       )}
@@ -195,9 +195,9 @@ function AnswerCard({ turn, number, note }: { turn: ViewTurn; number: number | n
 
 function Tile({ label, value, flag, children }: { label: string; value: string; flag: string | null; children?: React.ReactNode }) {
   return (
-    <div className={`rounded-xl border p-3.5 ${flag ? "border-amber-300 bg-amber-50" : "border-zinc-200 bg-white"}`}>
-      <p className="text-xs text-zinc-500 uppercase">{label}</p>
-      <p className="mt-1 text-xl font-bold text-zinc-900">{value}</p>
+    <div className={`rounded-xl border p-3.5 ${flag ? "border-amber-300 bg-amber-50" : "border-ink/15 bg-sheet"}`}>
+      <p className="text-xs text-ink/55 uppercase">{label}</p>
+      <p className="mt-1 text-xl font-bold text-ink">{value}</p>
       {flag && <p className="mt-1 text-xs font-medium text-amber-700">⚑ {flag}</p>}
       {children}
     </div>
@@ -215,7 +215,7 @@ function MeasureGrid({ m, rambling }: { m: Measures; rambling: AnswerNote["rambl
         value={`${m.fillerCount} (${m.fillersPerMinute}/min)`}
         flag={m.flags.fillers ? `More than ${FILLER_PER_MINUTE_LIMIT} per minute` : null}
       >
-        {which && <p className="mt-1 text-xs text-zinc-500">{which}</p>}
+        {which && <p className="mt-1 text-xs text-ink/55">{which}</p>}
       </Tile>
       <Tile
         label="Answer length"
@@ -223,7 +223,7 @@ function MeasureGrid({ m, rambling }: { m: Measures; rambling: AnswerNote["rambl
         flag={m.flags.length === "short" ? "Under 30 seconds" : m.flags.length === "long" ? "Over 2 minutes" : null}
       />
       <Tile label="Rambling" value={rambling.flagged ? "Yes" : "No"} flag={rambling.flagged ? rambling.reason || "Rambling" : null}>
-        {rambling.flagged && rambling.quote && <p className="mt-1 text-xs text-zinc-500 italic">“{rambling.quote}”</p>}
+        {rambling.flagged && rambling.quote && <p className="mt-1 text-xs text-ink/55 italic">“{rambling.quote}”</p>}
       </Tile>
       <Tile
         label="Time to start"
@@ -243,11 +243,11 @@ function Star({ star }: { star: AnswerNote["star"] }) {
   ] as const;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-zinc-500">STAR structure:</span>
+      <span className="text-ink/55">STAR structure:</span>
       {parts.map(([name, ok]) => (
         <span
           key={name}
-          className={`pill ${ok ? "border-teal-200 bg-teal-50 text-teal-800" : "border-zinc-200 text-zinc-500 line-through"}`}
+          className={`pill ${ok ? "border-sage/30 bg-sage/10 text-sage" : "border-ink/15 text-ink/55 line-through"}`}
         >
           {ok ? "✓" : "✗"} {name}
         </span>
@@ -261,8 +261,8 @@ function Voice({ v }: { v: VoiceSummary }) {
   const d = describeVoice(v);
   if (!d.pitch && !d.loudness) return null;
   return (
-    <p className={`text-sm ${d.monotone ? "text-amber-700" : "text-zinc-500"}`}>
-      <span className="text-zinc-500">Voice (extra):</span>{" "}
+    <p className={`text-sm ${d.monotone ? "text-amber-700" : "text-ink/55"}`}>
+      <span className="text-ink/55">Voice (extra):</span>{" "}
       {d.pitch && (
         <>
           {d.pitch} ({v.pitchVariationSt} semitones around {v.pitchMedianHz} Hz)
@@ -280,8 +280,8 @@ function Delivery({ d }: { d: Measures["delivery"] }) {
   const pace =
     d.wordsPerMinute == null ? null : d.wordsPerMinute < 110 ? "slow" : d.wordsPerMinute > 170 ? "fast" : "steady";
   return (
-    <p className="text-sm text-zinc-500">
-      <span className="text-zinc-500">Delivery (extra):</span>{" "}
+    <p className="text-sm text-ink/55">
+      <span className="text-ink/55">Delivery (extra):</span>{" "}
       {d.wordsPerMinute != null && (
         <>
           pace {d.wordsPerMinute} words/min ({pace})
@@ -309,14 +309,14 @@ function AiCallLog({
   const total = calls.reduce((s, c) => s + Number(c.cost_usd ?? 0), 0);
   return (
     <section className="card mt-8 p-6">
-      <h2 className="text-lg font-semibold text-zinc-900">AI call log (staff only)</h2>
-      <p className="mt-1 text-sm text-zinc-500">
+      <h2 className="text-lg font-semibold text-ink">AI call log (staff only)</h2>
+      <p className="mt-1 text-sm text-ink/55">
         {calls.length} calls · ${total.toFixed(4)} total
         {report && ` · report: ${report.prompt_version}, ${report.model} (${reportCount} report${reportCount === 1 ? "" : "s"} on file)`}
       </p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-zinc-500">
+          <thead className="text-ink/55">
             <tr>
               <th className="py-1 pr-3">Time (ET)</th>
               <th className="pr-3">Step</th>
@@ -333,15 +333,15 @@ function AiCallLog({
                 <td className="pr-3">{c.step}</td>
                 <td className="pr-3">
                   {c.model}
-                  {c.prompt_version && <span className="text-zinc-500"> · {c.prompt_version}</span>}
+                  {c.prompt_version && <span className="text-ink/55"> · {c.prompt_version}</span>}
                 </td>
                 <td className="pr-3 tabular-nums">{c.response_ms ?? "–"}</td>
                 <td className="pr-3 tabular-nums">{c.cost_usd != null ? `$${Number(c.cost_usd).toFixed(4)}` : "–"}</td>
                 <td>
-                  {c.error ? <span className="text-red-700">Error: {c.error}</span> : <span className="text-teal-700">OK</span>}
+                  {c.error ? <span className="text-red-700">Error: {c.error}</span> : <span className="text-sage">OK</span>}
                   <details>
-                    <summary className="cursor-pointer text-xs text-zinc-500">input / output</summary>
-                    <pre className="mt-1 max-h-64 max-w-xl overflow-auto rounded bg-zinc-50 p-2 text-xs whitespace-pre-wrap">
+                    <summary className="cursor-pointer text-xs text-ink/55">input / output</summary>
+                    <pre className="mt-1 max-h-64 max-w-xl overflow-auto rounded bg-paper p-2 text-xs whitespace-pre-wrap">
                       {JSON.stringify({ input: c.input, output: c.output }, null, 2)}
                     </pre>
                   </details>

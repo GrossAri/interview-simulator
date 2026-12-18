@@ -44,7 +44,7 @@ function analyserLevel(analyser: AnalyserNode | null, buf: { current: Float32Arr
 }
 
 const TILE =
-  "relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-zinc-900 ring-1 ring-black/5";
+  "relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-ink ring-1 ring-black/5";
 const NAME = "absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white";
 
 export function InterviewerTile({
@@ -72,14 +72,14 @@ export function InterviewerTile({
           className="absolute h-32 w-32 rounded-full border-2 border-white/40 transition-transform duration-75 sm:h-44 sm:w-44"
           style={{ transform: "scale(calc(1 + var(--level) * 0.45))" }}
         />
-        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-zinc-700 text-3xl font-medium text-white sm:h-44 sm:w-44 sm:text-4xl">
+        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-navy text-3xl font-display font-medium text-white sm:h-44 sm:w-44 sm:text-4xl">
           AI
         </div>
       </div>
       {thinking && (
         <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-black/60 px-3 py-1.5" aria-hidden>
           {[0, 150, 300].map((d) => (
-            <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-white" style={{ animationDelay: `${d}ms` }} />
+            <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-sheet" style={{ animationDelay: `${d}ms` }} />
           ))}
         </div>
       )}
@@ -145,8 +145,8 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
         className={`h-full w-full -scale-x-100 object-cover ${cam === "on" ? "" : "hidden"}`}
       />
       {cam !== "on" && (
-        <div className="flex flex-col items-center gap-1.5 text-zinc-400">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-700 text-base font-semibold text-white sm:h-14 sm:w-14">
+        <div className="flex flex-col items-center gap-1.5 text-ink/45">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-sage text-base font-semibold text-white sm:h-14 sm:w-14">
             You
           </div>
           <p className="hidden px-3 text-center text-[11px] sm:block">
@@ -158,7 +158,7 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
       )}
       {recording && (
         <span className="absolute top-2 left-2 flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC
+          <span className="h-2 w-2 animate-pulse rounded-full bg-sheet" /> REC
         </span>
       )}
       <span className={NAME}>You</span>

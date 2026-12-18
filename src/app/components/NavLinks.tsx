@@ -20,7 +20,7 @@ export default function NavLinks({ isStaff }: { isStaff: boolean }) {
             key={l.href}
             href={l.href}
             className={`rounded-lg px-3 py-1.5 text-sm transition ${
-              active ? "bg-zinc-200/70 text-zinc-900" : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              active ? "bg-ink/10 text-ink" : "text-ink/55 hover:bg-ink/[0.05] hover:text-ink"
             }`}
           >
             {l.label}

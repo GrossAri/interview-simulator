@@ -10,23 +10,23 @@ export default async function SignedInShell({ children, wide = false }: { childr
   const initial = (account.name ?? account.email ?? "?").trim().charAt(0).toUpperCase();
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-[#f6f5f1]/90 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-ink/15 bg-paper/90 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-4 px-4 sm:px-6">
-          <Link href="/setup" className="flex items-center gap-2.5 font-semibold text-zinc-900">
+          <Link href="/setup" className="flex items-center gap-2.5 font-semibold text-ink">
             <Logo size={30} />
             <span className="hidden sm:inline">Interview Simulator</span>
           </Link>
           <NavLinks isStaff={account.isStaff} />
           <div className="ml-auto flex items-center gap-3">
             <span className="hidden text-right text-xs leading-tight md:block">
-              <span className="block text-zinc-800">{account.name ?? account.email}</span>
-              <span className="text-zinc-500">{account.isStaff ? `${account.role} account` : account.email}</span>
+              <span className="block text-ink">{account.name ?? account.email}</span>
+              <span className="text-ink/55">{account.isStaff ? `${account.role} account` : account.email}</span>
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sage text-sm font-semibold text-white">
               {initial}
             </span>
             <form action="/auth/signout" method="post">
-              <button className="rounded-lg px-2.5 py-1.5 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900">Sign out</button>
+              <button className="rounded-lg px-2.5 py-1.5 text-sm text-ink/55 hover:bg-ink/[0.05] hover:text-ink">Sign out</button>
             </form>
           </div>
         </div>
