@@ -47,7 +47,7 @@ export default async function Design() {
           <p className="eyebrow">Design language</p>
           <h1 className="page-title mt-2">Tokens and components</h1>
         </div>
-        <ThemePreview themes={["dark", "light"]} />
+        <ThemePreview themes={["dark", "light", "glass"]} />
       </div>
       <p className="mt-4 max-w-2xl text-fg/70">
         Every colour comes from these tokens (<code className="font-mono text-sm">src/app/globals.css</code>). Use

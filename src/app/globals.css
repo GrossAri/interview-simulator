@@ -17,7 +17,9 @@
     danger    destructive buttons, REC       danger-fg error text on dark backgrounds
     stage     the video-call stage (always dark, like a call)
 
-  Shape: sharp corners (2–4 px); only avatars and status dots are round.
+  Shape and material are tokens too (--r-*, --card-*, --btn-*, --canvas-image), so a palette can change the look,
+  not only the colours: "dark" and "light" are flat with sharp corners; "glass" is frosted, rounded panels over
+  a soft colour backdrop. Avatars and status dots are always round.
   Type:  font-display (Fraunces) for titles, font-sans (IBM Plex Sans) for text, font-mono (IBM Plex Mono) for
          labels and stamps.
   Components (utilities below): card, card-pad, page-title, eyebrow, marker, hatch, btn-primary, btn-secondary,
@@ -42,6 +44,20 @@
   --danger: #c2513f;
   --danger-fg: #f08a78;
   --stage: #0d1117;
+
+  /* Shape and material (flat, sharp). */
+  --r-sm: 2px;
+  --r-lg: 3px;
+  --r-xl: 4px;
+  --r-card: 2px;
+  --r-btn: 3px;
+  --r-field: 3px;
+  --canvas-image: none;
+  --card-bg: var(--raised);
+  --card-border: transparent;
+  --card-blur: 0px;
+  --card-shadow: none;
+  --btn2-bg: transparent;
 }
 
 /* Palette "light" (Avi's light palette): set NEXT_PUBLIC_THEME=light. */
@@ -60,6 +76,39 @@
   --stage: #0d1117;
 }
 
+/* Palette "glass" (liquid glass, Avi Dec 18): frosted, rounded panels floating over a soft colour backdrop.
+   NEXT_PUBLIC_THEME=glass. */
+[data-theme="glass"] {
+  color-scheme: dark;
+  --canvas: #0b1020;
+  --surface: rgb(255 255 255 / 0.08);
+  --raised: rgb(255 255 255 / 0.14);
+  --fg: #f5f7fb;
+  --on-fg: #0b0d12;
+  --accent: #ffc56b;
+  --info: #a9cdf5;
+  --success: #7fe0ac;
+  --danger: #e0604c;
+  --danger-fg: #ff9a87;
+  --stage: rgb(6 9 18 / 0.75);
+
+  --r-sm: 10px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-card: 28px;
+  --r-btn: 9999px;
+  --r-field: 14px;
+  --canvas-image:
+    radial-gradient(40rem 30rem at 12% 8%, rgb(94 92 230 / 0.55), transparent 70%),
+    radial-gradient(36rem 28rem at 88% 22%, rgb(255 140 90 / 0.38), transparent 70%),
+    radial-gradient(44rem 34rem at 50% 100%, rgb(48 176 199 / 0.4), transparent 70%);
+  --card-bg: rgb(255 255 255 / 0.14);
+  --card-border: rgb(255 255 255 / 0.35);
+  --card-blur: 40px;
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 20px 50px rgb(0 0 0 / 0.35);
+  --btn2-bg: rgb(255 255 255 / 0.1);
+}
+
 @theme inline {
   --font-sans: var(--font-body);
   --font-mono: var(--font-code);
@@ -76,14 +125,12 @@
   --color-danger: var(--danger);
   --color-danger-fg: var(--danger-fg);
   --color-stage: var(--stage);
-}
 
-@theme {
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 3px;
-  --radius-xl: 4px;
-  --radius-2xl: 4px;
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-sm);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-2xl: var(--r-xl);
 }
 
 html {
@@ -91,14 +138,23 @@ html {
 }
 
 body {
+  min-height: 100dvh;
   color: var(--fg);
-  background: var(--canvas);
+  background-color: var(--canvas);
+  background-image: var(--canvas-image);
+  background-attachment: fixed;
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Components, as Tailwind v4 utilities so they combine with other classes. */
 @utility card {
-  @apply rounded-sm bg-raised;
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  outline: 1px solid var(--card-border);
+  outline-offset: -1px;
+  box-shadow: var(--card-shadow);
+  -webkit-backdrop-filter: blur(var(--card-blur)) saturate(1.8);
+  backdrop-filter: blur(var(--card-blur)) saturate(1.8);
 }
 @utility card-pad {
   @apply p-5 sm:p-6;
@@ -128,22 +184,22 @@ body {
   );
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
 }
 @utility btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-fg text-on-fg hover:bg-info;
+  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-fg text-on-fg hover:bg-info;
 }
 @utility btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-fg/30 bg-transparent text-fg hover:border-fg hover:bg-surface;
+  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-fg/30 bg-[var(--btn2-bg)] text-fg backdrop-blur-[var(--card-blur)] hover:border-fg hover:bg-surface;
 }
 @utility btn-danger {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-danger text-white hover:brightness-110;
+  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-danger text-white hover:brightness-110;
 }
 @utility btn-success {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-success text-on-fg hover:brightness-110;
+  @apply inline-flex items-center justify-center gap-2 rounded-[var(--r-btn)] px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-success text-on-fg hover:brightness-110;
 }
 @utility field {
-  @apply w-full rounded-lg border border-fg/25 bg-surface px-3.5 py-2.5 text-fg placeholder:text-fg/40 focus:border-fg focus:ring-2 focus:ring-accent/30 focus:outline-none;
+  @apply w-full rounded-[var(--r-field)] border border-fg/25 bg-surface px-3.5 py-2.5 text-fg placeholder:text-fg/40 focus:border-fg focus:ring-2 focus:ring-accent/30 focus:outline-none;
 }
 @utility pill {
   @apply inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 font-mono text-[10.5px] tracking-wide whitespace-nowrap uppercase;
