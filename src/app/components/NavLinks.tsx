@@ -9,7 +9,7 @@ export default function NavLinks({ isStaff }: { isStaff: boolean }) {
   const links = [
     { href: "/setup", label: "New interview", short: "New" },
     { href: "/history", label: "History", short: "History" },
-    ...(isStaff ? [{ href: "/team", label: "Team view", short: "Team" }] : []),
+    ...(isStaff ? [{ href: "/team", label: "Team view", short: "Team" }, { href: "/design", label: "Design", short: "Design" }] : []),
   ];
   return (
     <nav className="flex min-w-0 items-center gap-0.5 sm:gap-1">
@@ -20,7 +20,7 @@ export default function NavLinks({ isStaff }: { isStaff: boolean }) {
             key={l.href}
             href={l.href}
             className={`rounded-lg px-2 py-1.5 text-sm whitespace-nowrap transition sm:px-3 ${
-              active ? "bg-ink/10 text-ink" : "text-ink/55 hover:bg-ink/[0.05] hover:text-ink"
+              active ? "bg-fg/10 text-fg" : "text-fg/55 hover:bg-fg/[0.05] hover:text-fg"
             }`}
           >
             <span className="sm:hidden">{l.short}</span>

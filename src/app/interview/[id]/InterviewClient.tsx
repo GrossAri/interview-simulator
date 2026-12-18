@@ -51,6 +51,8 @@ type Phase =
   | "micError"
   | "failed"
   | "ending"
+  | "closing" // the questions ran out: the interviewer says goodbye on the call
+  | "left" // the interviewer left the call; you leave with Leave call
   | "ended"
   | "interviewFailed"; // the AI failed twice: the server saved the interview as failed (no Try again)
 
@@ -299,19 +301,35 @@ export default function InterviewClient({
         releaseMic();
         releaseAudio();
         setEndedStatus(reply.status);
-        setClosingText(reply.closing?.text ?? null);
-        setPhase("ended");
-        if (reply.status !== "completed" || debug) return;
-        // The interviewer closes out loud: their answer to the candidate's questions when there is one,
-        // otherwise a fixed line recorded once in the same voice. A voice failure only skips the sound.
-        if (reply.closing) {
-          fetch(`/api/turns/${reply.closing.turnId}/speech?part=reply`)
-            .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-            .then((b) => new Audio(URL.createObjectURL(b)).play())
-            .catch(() => new Audio("/closing.mp3").play().catch(() => {}));
-        } else {
-          new Audio("/closing.mp3").play().catch(() => {});
+        if (reply.status !== "completed") {
+          setPhase("ended");
+          return;
         }
+        // Like a video call: the interviewer says goodbye on the call, then leaves; you leave with Leave call.
+        // The words: their answer to the candidate's questions when there is one, otherwise a fixed line
+        // recorded once in the same voice. A voice failure only skips the sound.
+        const words = reply.closing?.text ?? CLOSING;
+        setClosingText(words);
+        setMessages((m) => [...m, { id: "closing", who: "interviewer", text: words }]);
+        setPhase("closing");
+        if (debug) {
+          setPhase("left");
+          return;
+        }
+        const playUrl = (url: string) =>
+          new Promise<void>((resolve, reject) => {
+            const a = new Audio(url);
+            a.onended = () => resolve();
+            a.onerror = () => reject(new Error("audio"));
+            a.play().catch(reject);
+          });
+        const speech = reply.closing
+          ? fetch(`/api/turns/${reply.closing.turnId}/speech?part=reply`)
+              .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+              .then((b) => playUrl(URL.createObjectURL(b)))
+              .catch(() => playUrl("/closing.mp3"))
+          : playUrl("/closing.mp3");
+        speech.catch(() => {}).finally(() => setPhase((p) => (p === "closing" ? "left" : p)));
         return;
       }
       stopPlayback();
@@ -486,7 +504,11 @@ export default function InterviewClient({
   useEffect(() => releaseAudio, [releaseAudio]);
 
   const speaker =
-    phase === "speaking"
+    phase === "closing"
+      ? "The interviewer is saying goodbye"
+      : phase === "left"
+        ? "The interviewer left the call"
+        : phase === "speaking"
       ? "Interviewer is speaking"
       : phase === "recording"
         ? "You are answering"
@@ -496,11 +518,11 @@ export default function InterviewClient({
             ? "Interviewer"
             : "";
   const dot =
-    phase === "speaking"
-      ? "animate-pulse bg-blue-500"
+    phase === "speaking" || phase === "closing"
+      ? "animate-pulse bg-info"
       : phase === "recording"
-        ? "animate-pulse bg-[#c2513f]/150"
-        : "bg-ink/20";
+        ? "animate-pulse bg-danger"
+        : "bg-fg/20";
   const elapsed = debug ? debugElapsed : recorder.elapsedMs;
   const warn = phase === "recording" && elapsed >= WARN_MS;
 
@@ -533,16 +555,16 @@ export default function InterviewClient({
   if (phase === "ended") {
     return (
       <section className="card mx-auto mt-10 max-w-xl p-8 text-center" role="status">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-sage/15 text-2xl text-sage">✓</div>
-        <h2 className="mt-4 text-2xl font-bold text-ink">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/15 text-2xl text-success">✓</div>
+        <h2 className="mt-4 text-2xl font-bold text-fg">
           {endedStatus === "completed" ? "Interview complete" : "Interview ended early"}
         </h2>
         {endedStatus === "completed" && (
-          <p className="mx-auto mt-4 max-w-md rounded-sm bg-ink/[0.05] px-4 py-3 text-left text-ink/80 italic">
+          <p className="mx-auto mt-4 max-w-md rounded-sm bg-fg/[0.05] px-4 py-3 text-left text-fg/80 italic">
             “{closingText ?? CLOSING}”
           </p>
         )}
-        <p className="mt-2 text-ink/70">
+        <p className="mt-2 text-fg/70">
           Your answers are saved. Your feedback report is being written now; it usually takes under a minute.
         </p>
         <Link href={`/report/${interviewId}`} className="btn-primary mt-6 px-6 py-3 text-base">
@@ -569,9 +591,10 @@ export default function InterviewClient({
           <div className="absolute inset-0">
             <InterviewerTile
               analyser={speakAnalyser}
-              speaking={phase === "speaking"}
+              speaking={phase === "speaking" || phase === "closing"}
               thinking={phase === "thinking" || phase === "loading" || phase === "fetchingAudio"}
               caption={null}
+              left={phase === "left"}
             />
           </div>
           <div className="absolute top-3 right-3 w-24 sm:top-4 sm:right-4 sm:w-56 xl:w-72">
@@ -582,33 +605,42 @@ export default function InterviewClient({
         </div>
 
         <div className="card flex flex-wrap items-center justify-center gap-3 px-4 py-3">
-          <span className="flex min-w-44 items-center gap-2 text-sm text-ink/70" aria-live="polite">
+          <span className="flex min-w-44 items-center gap-2 text-sm text-fg/70" aria-live="polite">
             <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
             {speaker || "\u00a0"}
           </span>
-          <button onClick={finish} disabled={phase !== "recording"} title="Shortcut: Space" className="btn-success px-6 py-3">
-            Done answering <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal sm:inline">Space</kbd>
-          </button>
-          <button onClick={endInterview} disabled={phase === "ending"} className="btn-danger py-3">
-            {phase === "ending" ? "Ending…" : "End interview"}
-          </button>
+          {phase === "closing" || phase === "left" ? (
+            <button onClick={() => setPhase("ended")} className="btn-danger px-6 py-3">
+              Leave call
+            </button>
+          ) : (
+            <>
+              <button onClick={finish} disabled={phase !== "recording"} title="Shortcut: Space" className="btn-success px-6 py-3">
+                Done answering{" "}
+                <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal sm:inline">Space</kbd>
+              </button>
+              <button onClick={endInterview} disabled={phase === "ending"} className="btn-danger py-3">
+                {phase === "ending" ? "Ending…" : "End interview"}
+              </button>
+            </>
+          )}
         </div>
 
         {phase === "recording" && warn && (
-          <p role="alert" className="rounded-xl bg-amber/10 p-3 text-amber">
+          <p role="alert" className="rounded-xl bg-accent/10 p-3 text-accent">
             About 30 seconds left. Start wrapping up your answer; it will be saved automatically when time runs out.
           </p>
         )}
         {phase === "blocked" && (
           <div className="card card-pad text-center">
-            <p className="text-ink">Your browser held back the sound. Click to hear the question.</p>
+            <p className="text-fg">Your browser held back the sound. Click to hear the question.</p>
             <button onClick={play} className="btn-primary mt-3">
               ▶ Play question
             </button>
           </div>
         )}
         {phase === "repeat" && (
-          <div role="alert" className="rounded-xl bg-amber/10 p-4 text-amber">
+          <div role="alert" className="rounded-xl bg-accent/10 p-4 text-accent">
             <p>We couldn&apos;t hear an answer. Please answer again. The question will play once more first.</p>
             <button onClick={() => question && ask(question)} className="btn-secondary mt-3">
               Answer again
@@ -616,7 +648,7 @@ export default function InterviewClient({
           </div>
         )}
         {phase === "interviewFailed" && (
-          <div role="alert" className="rounded-xl bg-[#c2513f]/15 p-4 text-[#f08a78]">
+          <div role="alert" className="rounded-xl bg-danger/15 p-4 text-danger-fg">
             <p className="font-semibold">The interview could not continue.</p>
             <p className="mt-1">{error}</p>
             <Link href="/history" className="btn-secondary mt-3">
@@ -625,7 +657,7 @@ export default function InterviewClient({
           </div>
         )}
         {(phase === "failed" || phase === "micError") && (
-          <div role="alert" className="rounded-xl bg-[#c2513f]/15 p-4 text-[#f08a78]">
+          <div role="alert" className="rounded-xl bg-danger/15 p-4 text-danger-fg">
             <p>{error}</p>
             <button onClick={() => retry.current()} className="btn-secondary mt-3">
               Try again
@@ -636,7 +668,7 @@ export default function InterviewClient({
 
       {/* Side panel: progress and the conversation, both speakers. */}
       <aside className="card flex min-h-[28rem] flex-col overflow-hidden lg:min-h-0">
-        <div className="border-b border-ink/15 p-4">
+        <div className="border-b border-fg/15 p-4">
           <div className="flex items-center justify-between">
             <p className="eyebrow">
               {!question
@@ -644,16 +676,16 @@ export default function InterviewClient({
                 : question.kind === "your_questions"
                   ? "Your questions"
                   : `Question ${question.questionNumber} of ${question.total}`}
-              {question && question.followUp > 0 && <span className="text-sage"> · follow-up</span>}
+              {question && question.followUp > 0 && <span className="text-success"> · follow-up</span>}
             </p>
-            <p className="text-xs text-ink/55">Transcript</p>
+            <p className="text-xs text-fg/55">Transcript</p>
           </div>
           {question && (
             <div className="mt-2.5 flex gap-1" aria-hidden>
               {Array.from({ length: question.total }, (_, i) => (
                 <span
                   key={i}
-                  className={`h-1.5 flex-1 rounded-full ${i < question.questionNumber ? "bg-sage" : "bg-ink/10"}`}
+                  className={`h-1.5 flex-1 rounded-full ${i < question.questionNumber ? "bg-success" : "bg-fg/10"}`}
                 />
               ))}
             </div>
@@ -670,7 +702,7 @@ export default function InterviewClient({
             ),
           )}
           {phase === "thinking" && <Typing who="interviewer" />}
-          {phase === "uploading" && <p className="text-center text-xs text-ink/55">Saving your answer…</p>}
+          {phase === "uploading" && <p className="text-center text-xs text-fg/55">Saving your answer…</p>}
           {phase === "recording" && !debug && (
             <Bubble
               who="you"
@@ -685,8 +717,8 @@ export default function InterviewClient({
         </div>
 
         {phase === "recording" && debug && (
-          <div className="border-t border-dashed border-amber/40 p-3">
-            <p className="mb-1.5 text-xs font-semibold tracking-wide text-amber uppercase">Debug: type the answer</p>
+          <div className="border-t border-dashed border-accent/40 p-3">
+            <p className="mb-1.5 text-xs font-semibold tracking-wide text-accent uppercase">Debug: type the answer</p>
             <textarea
               value={debugText}
               onChange={(e) => setDebugText(e.target.value)}
@@ -698,7 +730,7 @@ export default function InterviewClient({
           </div>
         )}
         {phase === "recording" && !debug && (
-          <p className="border-t border-ink/15 px-4 py-2 text-[11px] text-ink/55">
+          <p className="border-t border-fg/15 px-4 py-2 text-[11px] text-fg/55">
             Live text is on screen only. The saved transcript is made from your recording.
           </p>
         )}
@@ -712,8 +744,8 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
   return (
     <div className={`flex gap-2.5 ${mine ? "flex-row-reverse" : ""}`}>
       <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-paper ${
-          mine ? "bg-sage" : "bg-navy"
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-on-fg ${
+          mine ? "bg-success" : "bg-info"
         }`}
       >
         {mine ? "You" : "AI"}
@@ -721,8 +753,8 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
       <div
         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
           mine
-            ? `rounded-tr-sm bg-sage/10 text-ink ${live ? "opacity-70" : ""}`
-            : "rounded-tl-sm bg-ink/[0.05] text-ink"
+            ? `rounded-tr-sm bg-success/10 text-fg ${live ? "opacity-70" : ""}`
+            : "rounded-tl-sm bg-fg/[0.05] text-fg"
         }`}
       >
         {text}
@@ -734,12 +766,12 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
 function Typing({ who }: { who: "interviewer" | "you" }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-[#fff]">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-fg text-[11px] font-semibold text-white">
         {who === "you" ? "You" : "AI"}
       </span>
-      <span className="flex gap-1 rounded-2xl rounded-tl-sm bg-ink/[0.05] px-3.5 py-3" aria-label="typing">
+      <span className="flex gap-1 rounded-2xl rounded-tl-sm bg-fg/[0.05] px-3.5 py-3" aria-label="typing">
         {[0, 150, 300].map((d) => (
-          <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink/40" style={{ animationDelay: `${d}ms` }} />
+          <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-fg/40" style={{ animationDelay: `${d}ms` }} />
         ))}
       </span>
     </div>

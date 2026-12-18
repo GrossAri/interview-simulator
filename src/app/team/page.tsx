@@ -52,18 +52,18 @@ export default async function Team() {
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map(([label, value, sub]) => (
           <div key={label} className="card p-4">
-            <p className="text-xs text-ink/55 uppercase">
+            <p className="text-xs text-fg/55 uppercase">
               {label}
             </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
             {sub && (
-              <p className="text-xs text-ink/55">{sub}</p>
+              <p className="text-xs text-fg/55">{sub}</p>
             )}
           </div>
         ))}
       </section>
       {(s.inProgress > 0 || s.deleted > 0) && (
-        <p className="mt-2 text-sm text-ink/55">
+        <p className="mt-2 text-sm text-fg/55">
           {s.inProgress} in progress · {s.deleted} deleted by their users (still
           counted and listed)
         </p>
@@ -72,19 +72,19 @@ export default async function Team() {
       {/* T2: tick interviews and export only those (a plain GET form: ?id=..&id=..); the button above exports all. */}
       <form action="/api/team/export" method="get" className="mt-8">
         <div className="mb-2 flex items-center justify-between gap-3">
-          <p className="text-sm text-ink/55">
+          <p className="text-sm text-fg/55">
             Click a date to open that interview. Tick rows to export only those.
           </p>
           <button
             type="submit"
-            className="rounded-md border px-3 py-1 text-sm border-ink/25 hover:bg-ink/10"
+            className="rounded-md border px-3 py-1 text-sm border-fg/25 hover:bg-fg/10"
           >
             Export selected
           </button>
         </div>
         <section className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-ink/55">
+            <thead className="text-fg/55">
               <tr className="border-b">
                 <th className="w-6 py-2 pr-2">
                   <span className="sr-only">Select</span>
@@ -103,7 +103,7 @@ export default async function Team() {
               {rows.map((r) => (
                 <tr
                   key={r.id}
-                  className={`border-b align-top ${r.deleted_by_user_at ? "bg-paper text-ink/55" : ""}`}
+                  className={`border-b align-top ${r.deleted_by_user_at ? "bg-canvas text-fg/55" : ""}`}
                 >
                   <td className="py-2 pr-2">
                     <input
@@ -124,7 +124,7 @@ export default async function Team() {
                   <td className="pr-3">
                     {r.owner?.name ?? "–"}
                     <br />
-                    <span className="text-xs text-ink/55">
+                    <span className="text-xs text-fg/55">
                       {r.owner?.email}
                     </span>
                   </td>
@@ -135,7 +135,7 @@ export default async function Team() {
                     >
                       {r.target_role ?? "–"}
                     </span>
-                    <span className="text-xs text-ink/55">
+                    <span className="text-xs text-fg/55">
                       {r.length}
                     </span>
                   </td>
@@ -146,12 +146,12 @@ export default async function Team() {
                       {STATUS_LABEL[r.status]}
                     </span>
                     {r.deleted_by_user_at && (
-                      <span className="mt-1 block text-xs font-medium text-ink/70">
+                      <span className="mt-1 block text-xs font-medium text-fg/70">
                         Deleted by user
                       </span>
                     )}
                     {r.aiErrors > 0 && (
-                      <span className="mt-1 block text-xs text-[#f08a78] ">
+                      <span className="mt-1 block text-xs text-danger-fg ">
                         {r.aiErrors} AI error{r.aiErrors > 1 ? "s" : ""}
                       </span>
                     )}
@@ -169,7 +169,7 @@ export default async function Team() {
             </tbody>
           </table>
           {rows.length === 0 && (
-            <p className="mt-4 text-ink/55">
+            <p className="mt-4 text-fg/55">
               No interviews yet.
             </p>
           )}

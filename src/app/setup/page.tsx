@@ -25,7 +25,7 @@ export default async function Setup() {
           <p className="eyebrow">New interview</p>
           <h1 className="mt-1 page-title">Set up your practice interview</h1>
         </div>
-        <p className="pill border-ink/15 bg-paper px-3 py-1 text-sm text-ink/70">
+        <p className="pill border-fg/15 bg-canvas px-3 py-1 text-sm text-fg/70">
           {cap.exempt ? "Staff account · no daily limit" : `${cap.left} of ${DAILY_CAP} interviews left today`}
         </p>
       </div>

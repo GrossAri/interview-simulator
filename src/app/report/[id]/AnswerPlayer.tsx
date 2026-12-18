@@ -146,7 +146,7 @@ export default function AnswerPlayer({
 
           {/* The timeline: click anywhere to jump there. */}
           <div
-            className="relative h-9 flex-1 cursor-pointer overflow-hidden rounded-sm bg-ink/[0.06]"
+            className="relative h-9 flex-1 cursor-pointer overflow-hidden rounded-sm bg-fg/[0.06]"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               seek(((e.clientX - r.left) / r.width) * duration);
@@ -157,17 +157,17 @@ export default function AnswerPlayer({
             aria-valuemax={Math.round(duration)}
             aria-valuenow={Math.round(now)}
           >
-            <div className="absolute inset-y-0 left-0 bg-navy/20" style={{ width: pct(now) }} />
+            <div className="absolute inset-y-0 left-0 bg-info/20" style={{ width: pct(now) }} />
             {slowStart && (
               <div
-                className="absolute inset-y-0 left-0 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(143_179_214/0.35)_4px_6px)]"
+                className="absolute inset-y-0 left-0 hatch"
                 style={{ width: pct(firstWordSec!) }}
                 title={`Silence before the first word: ${firstWordSec!.toFixed(1)} s`}
               />
             )}
             {ramblingSpan && (
               <div
-                className="absolute bottom-0 h-1.5 bg-[#f08a78]"
+                className="absolute bottom-0 h-1.5 bg-danger-fg"
                 style={{ left: pct(ramblingSpan.start), width: pct(ramblingSpan.end - ramblingSpan.start) }}
                 title="Rambling (the analyzer's quote)"
               />
@@ -176,7 +176,7 @@ export default function AnswerPlayer({
               t.pauseBeforeSec && t.time ? (
                 <div
                   key={`p${i}`}
-                  className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(143_179_214/0.35)_4px_6px)]"
+                  className="absolute inset-y-0 hatch"
                   style={{ left: pct(t.time.start - t.pauseBeforeSec), width: pct(t.pauseBeforeSec) }}
                   title={`Pause: ${t.pauseBeforeSec.toFixed(1)} s`}
                 />
@@ -186,39 +186,39 @@ export default function AnswerPlayer({
               t.filler && t.time ? (
                 <div
                   key={`f${i}`}
-                  className="absolute top-1 bottom-2 w-[3px] -translate-x-1/2 rounded-full bg-amber"
+                  className="absolute top-1 bottom-2 w-[3px] -translate-x-1/2 rounded-full bg-accent"
                   style={{ left: pct(t.time.start) }}
                   title={`Filler: "${t.text}" at ${fmt(t.time.start)}`}
                 />
               ) : null,
             )}
-            <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: pct(now) }} />
+            <div className="absolute inset-y-0 w-0.5 bg-fg" style={{ left: pct(now) }} />
           </div>
-          <span className="w-20 shrink-0 text-right font-mono text-xs text-ink/55 tabular-nums">
+          <span className="w-20 shrink-0 text-right font-mono text-xs text-fg/55 tabular-nums">
             {fmt(now)} / {fmt(duration)}
           </span>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] tracking-wide text-ink/55 uppercase">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] tracking-wide text-fg/55 uppercase">
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-[3px] rounded-full bg-amber" /> Filler words · {fillerCount}
+          <span className="h-3 w-[3px] rounded-full bg-accent" /> Filler words · {fillerCount}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 bg-[repeating-linear-gradient(135deg,transparent_0_2px,rgb(143_179_214/0.7)_2px_3px)]" />
+          <span className="h-3 w-3 hatch" />
           Long pauses · {pauseCount}
           {slowStart && " + slow start"}
         </span>
         {clip.rambling?.flagged && (
           <span className="flex items-center gap-1.5">
-            <span className="h-1.5 w-3 bg-[#f08a78]" /> Rambling{ramblingWhole && " (whole answer)"}
+            <span className="h-1.5 w-3 bg-danger-fg" /> Rambling{ramblingWhole && " (whole answer)"}
           </span>
         )}
       </div>
 
-      <p className={`leading-8 text-ink ${ramblingWhole ? "decoration-[#f08a78]/70" : ""}`}>
+      <p className={`leading-8 text-fg ${ramblingWhole ? "decoration-danger-fg/70" : ""}`}>
         {slowStart && (
-          <span className="mr-1.5 rounded-sm bg-navy/15 px-1.5 py-0.5 font-mono text-[11px] text-navy">
+          <span className="mr-1.5 rounded-sm bg-info/15 px-1.5 py-0.5 font-mono text-[11px] text-info">
             silence {firstWordSec!.toFixed(1)} s
           </span>
         )}
@@ -228,7 +228,7 @@ export default function AnswerPlayer({
             <span key={i}>
               {t.before}
               {t.pauseBeforeSec > 0 && (
-                <span className="mx-1 rounded-sm bg-navy/15 px-1.5 py-0.5 font-mono text-[11px] text-navy">
+                <span className="mx-1 rounded-sm bg-info/15 px-1.5 py-0.5 font-mono text-[11px] text-info">
                   pause {t.pauseBeforeSec.toFixed(1)} s
                 </span>
               )}
@@ -236,10 +236,10 @@ export default function AnswerPlayer({
                 onClick={t.time && clip.audioUrl ? () => seek(t.time!.start) : undefined}
                 className={[
                   "rounded-sm transition-colors",
-                  t.time && clip.audioUrl ? "cursor-pointer hover:bg-ink/10" : "",
-                  t.filler ? "bg-amber/25 px-0.5 text-amber" : "",
-                  t.rambling ? "underline decoration-[#f08a78] decoration-wavy decoration-1 underline-offset-4" : "",
-                  current ? "bg-navy text-paper" : "",
+                  t.time && clip.audioUrl ? "cursor-pointer hover:bg-fg/10" : "",
+                  t.filler ? "bg-accent/25 px-0.5 text-accent" : "",
+                  t.rambling ? "underline decoration-danger-fg decoration-wavy decoration-1 underline-offset-4" : "",
+                  current ? "bg-info text-on-fg" : "",
                 ].join(" ")}
               >
                 {t.text}
