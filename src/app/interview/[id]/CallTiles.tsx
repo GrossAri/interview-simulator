@@ -44,7 +44,7 @@ function analyserLevel(analyser: AnalyserNode | null, buf: { current: Float32Arr
 }
 
 const TILE =
-  "relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl sm:aspect-auto sm:h-full sm:min-h-64 bg-gradient-to-br from-slate-800/80 to-slate-950 ring-1 ring-white/10 shadow-xl shadow-black/30";
+  "relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-slate-800/80 to-slate-950 ring-1 ring-white/10 shadow-xl shadow-black/30";
 const NAME = "absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white";
 
 export function InterviewerTile({
@@ -145,11 +145,11 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
         className={`h-full w-full -scale-x-100 object-cover ${cam === "on" ? "" : "hidden"}`}
       />
       {cam !== "on" && (
-        <div className="flex flex-col items-center gap-2 text-slate-300">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-500 text-2xl font-semibold text-white">
+        <div className="flex flex-col items-center gap-1.5 text-slate-300">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-500 text-base font-semibold text-white sm:h-14 sm:w-14">
             You
           </div>
-          <p className="px-4 text-center text-xs">
+          <p className="hidden px-3 text-center text-[11px] sm:block">
             {cam === "starting" && "Starting camera…"}
             {cam === "off" && "Camera off"}
             {cam === "unavailable" && "Camera not available. Your answer is still recorded by voice."}
@@ -157,7 +157,7 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
         </div>
       )}
       {recording && (
-        <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white">
+        <span className="absolute top-2 left-2 flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
           <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC
         </span>
       )}
@@ -165,7 +165,7 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
       <button
         type="button"
         onClick={toggle}
-        className="absolute right-3 bottom-3 rounded-md bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/80"
+        className="absolute right-2 bottom-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white hover:bg-black/80"
         title="The camera is only shown to you. It is never recorded or uploaded."
       >
         {wanted ? "Camera off" : "Camera on"}

@@ -516,14 +516,21 @@ export default function InterviewClient({ interviewId, debug = false }: { interv
 
       {/* The call: two tiles and a control bar. */}
       <div className="flex min-h-0 flex-col gap-4">
-        <div className="grid min-h-0 flex-1 gap-4 sm:grid-cols-2">
-          <InterviewerTile
-            analyser={speakAnalyser}
-            speaking={phase === "speaking"}
-            thinking={phase === "thinking" || phase === "loading" || phase === "fetchingAudio"}
-            caption={null}
-          />
-          <SelfTile level={recorder.level} recording={phase === "recording"} camera={!debug} />
+        {/* Like a video call: the interviewer fills the stage, you are the small window in the corner. */}
+        <div className="relative min-h-80 flex-1">
+          <div className="absolute inset-0">
+            <InterviewerTile
+              analyser={speakAnalyser}
+              speaking={phase === "speaking"}
+              thinking={phase === "thinking" || phase === "loading" || phase === "fetchingAudio"}
+              caption={null}
+            />
+          </div>
+          <div className="absolute top-4 right-4 w-40 sm:w-56 xl:w-72">
+            <div className="aspect-video">
+              <SelfTile level={recorder.level} recording={phase === "recording"} camera={!debug} />
+            </div>
+          </div>
         </div>
 
         <div className="card flex flex-wrap items-center justify-center gap-3 px-4 py-3">
