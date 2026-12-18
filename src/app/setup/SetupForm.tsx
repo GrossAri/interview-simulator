@@ -132,7 +132,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
     <form action={formAction} className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="flex flex-col gap-6">
         {problem && (
-          <div role="alert" className="card card-pad border-red-200 bg-red-50 text-red-900">
+          <div role="alert" className="card card-pad border-red-200 bg-[#c2513f]/15 text-[#f08a78]">
             <p className="font-semibold">This browser is not supported.</p>
             <p className="mt-1">{problem}</p>
             <p className="mt-1">Use a current version of Chrome, Edge or Safari on a laptop or desktop computer.</p>
@@ -198,14 +198,14 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
               <div className="h-full rounded-full bg-sage transition-[width] duration-75" style={{ width: `${level * 100}%` }} />
             </div>
             <span
-              className={`text-sm ${mic.state === "heard" ? "font-medium text-sage" : ["blocked", "missing", "error"].includes(mic.state) ? "text-red-700" : "text-ink/55"}`}
+              className={`text-sm ${mic.state === "heard" ? "font-medium text-sage" : ["blocked", "missing", "error"].includes(mic.state) ? "text-[#f08a78]" : "text-ink/55"}`}
             >
               {mic.state === "heard" && "✓ "}
               {micText[mic.state]}
             </span>
           </div>
           {mic.state === "blocked" && (
-            <div role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-900">
+            <div role="alert" className="mt-4 rounded-xl bg-[#c2513f]/15 p-4 text-sm text-[#f08a78]">
               <p className="font-semibold">The interview cannot start without the microphone. To allow it:</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 <li>
@@ -224,12 +224,12 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             </div>
           )}
           {mic.state === "missing" && (
-            <p role="alert" className="mt-3 text-sm text-red-700">
+            <p role="alert" className="mt-3 text-sm text-[#f08a78]">
               Plug a microphone in (or turn it on), then click Test again.
             </p>
           )}
           {mic.state === "error" && (
-            <p role="alert" className="mt-3 text-sm text-red-700">
+            <p role="alert" className="mt-3 text-sm text-[#f08a78]">
               {mic.message} Fix it, then click Test again.
             </p>
           )}
@@ -257,14 +257,14 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
         </div>
 
         {debugAvailable && (
-          <label className="flex items-start gap-2 rounded-sm bg-amber-50 p-3 text-xs text-amber-900">
+          <label className="flex items-start gap-2 rounded-sm bg-amber/10 p-3 text-xs text-amber">
             <input type="checkbox" name="debug" value="1" checked={debug} onChange={(e) => setDebug(e.target.checked)} className="mt-0.5" />
             Debug interview (staff, localhost only): no microphone, no voice, typed answers.
           </label>
         )}
 
         {result?.error && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+          <p role="alert" className="rounded-xl bg-[#c2513f]/15 p-3 text-sm text-[#f08a78]">
             {result.error}
           </p>
         )}
@@ -274,7 +274,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             {pending ? "Starting…" : "Start interview"}
           </button>
           {capReached && (
-            <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+            <p role="alert" className="mt-2 text-sm font-medium text-[#f08a78]">
               You have used all of today&apos;s interviews. {capReached}.
             </p>
           )}

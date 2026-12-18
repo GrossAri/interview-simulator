@@ -83,7 +83,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
           <ol className="mt-5 grid gap-4 md:grid-cols-3">
             {report.top_fixes.map((f, i) => (
               <li key={i} className="flex flex-col gap-2 rounded-xl bg-paper p-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-sm font-bold text-white">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-sm font-bold text-[#fff]">
                   {i + 1}
                 </span>
                 <div>
@@ -106,7 +106,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
       )}
 
       {interview.status === "failed" && answered.length > 0 && (
-        <p className="mt-4 text-sm text-red-700">
+        <p className="mt-4 text-sm text-[#f08a78]">
           This interview failed partway through (an AI service error). The report covers the answers that were saved.
         </p>
       )}
@@ -181,7 +181,7 @@ function AnswerCard({ turn, number, note }: { turn: ViewTurn; number: number | n
           {turn.audioUrl ? (
             <audio controls preload="none" src={turn.audioUrl} className="w-full" />
           ) : (
-            turn.audio_path && <p className="text-sm text-red-700">The audio could not be loaded.</p>
+            turn.audio_path && <p className="text-sm text-[#f08a78]">The audio could not be loaded.</p>
           )}
           <details open={!note}>
             <summary className="cursor-pointer text-sm text-ink/55">Full transcript</summary>
@@ -195,10 +195,10 @@ function AnswerCard({ turn, number, note }: { turn: ViewTurn; number: number | n
 
 function Tile({ label, value, flag, children }: { label: string; value: string; flag: string | null; children?: React.ReactNode }) {
   return (
-    <div className={`rounded-xl border p-3.5 ${flag ? "border-amber-300 bg-amber-50" : "border-ink/15 bg-sheet"}`}>
+    <div className={`rounded-xl border p-3.5 ${flag ? "border-amber/40 bg-amber/10" : "border-ink/15 bg-sheet"}`}>
       <p className="text-xs text-ink/55 uppercase">{label}</p>
       <p className="mt-1 text-xl font-bold text-ink">{value}</p>
-      {flag && <p className="mt-1 text-xs font-medium text-amber-700">⚑ {flag}</p>}
+      {flag && <p className="mt-1 text-xs font-medium text-amber">⚑ {flag}</p>}
       {children}
     </div>
   );
@@ -261,7 +261,7 @@ function Voice({ v }: { v: VoiceSummary }) {
   const d = describeVoice(v);
   if (!d.pitch && !d.loudness) return null;
   return (
-    <p className={`text-sm ${d.monotone ? "text-amber-700" : "text-ink/55"}`}>
+    <p className={`text-sm ${d.monotone ? "text-amber" : "text-ink/55"}`}>
       <span className="text-ink/55">Voice (extra):</span>{" "}
       {d.pitch && (
         <>
@@ -338,7 +338,7 @@ function AiCallLog({
                 <td className="pr-3 tabular-nums">{c.response_ms ?? "–"}</td>
                 <td className="pr-3 tabular-nums">{c.cost_usd != null ? `$${Number(c.cost_usd).toFixed(4)}` : "–"}</td>
                 <td>
-                  {c.error ? <span className="text-red-700">Error: {c.error}</span> : <span className="text-sage">OK</span>}
+                  {c.error ? <span className="text-[#f08a78]">Error: {c.error}</span> : <span className="text-sage">OK</span>}
                   <details>
                     <summary className="cursor-pointer text-xs text-ink/55">input / output</summary>
                     <pre className="mt-1 max-h-64 max-w-xl overflow-auto rounded bg-paper p-2 text-xs whitespace-pre-wrap">

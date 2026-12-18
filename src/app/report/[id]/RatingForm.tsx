@@ -57,9 +57,9 @@ export default function RatingForm({
         >
           {pending ? "Saving…" : saved ? "Update rating" : "Save rating"}
         </button>
-        {result?.ok && !pending && <span className="text-green-700 dark:text-green-300">Saved. Thank you.</span>}
+        {result?.ok && !pending && <span className="text-green-700 ">Saved. Thank you.</span>}
         {result?.error && (
-          <span role="alert" className="text-red-800 dark:text-red-300">
+          <span role="alert" className="text-[#f08a78] ">
             {result.error}
           </span>
         )}

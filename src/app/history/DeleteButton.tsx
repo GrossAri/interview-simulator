@@ -11,7 +11,7 @@ export default function DeleteButton({ id }: { id: string }) {
 
   if (!confirming) {
     return (
-      <button onClick={() => setConfirming(true)} className="rounded-lg px-3 py-2 text-sm text-ink/55 hover:bg-red-50 hover:text-red-700">
+      <button onClick={() => setConfirming(true)} className="rounded-lg px-3 py-2 text-sm text-ink/55 hover:bg-[#c2513f]/15 hover:text-[#f08a78]">
         Delete
       </button>
     );
@@ -34,7 +34,7 @@ export default function DeleteButton({ id }: { id: string }) {
       <button onClick={() => setConfirming(false)} className="btn-secondary px-3 py-1.5">
         Cancel
       </button>
-      {error && <span role="alert" className="text-red-800 dark:text-red-300">{error}</span>}
+      {error && <span role="alert" className="text-[#f08a78] ">{error}</span>}
     </span>
   );
 }

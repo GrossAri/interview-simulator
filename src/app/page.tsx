@@ -51,13 +51,13 @@ export default function SignIn({ searchParams }: PageProps<"/">) {
             <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-ink">
               <div className="relative flex items-center justify-center">
                 
-                <span className="flex h-20 w-20 items-center justify-center rounded-full bg-ink text-2xl font-semibold text-white">
+                <span className="flex h-20 w-20 items-center justify-center rounded-full bg-ink text-2xl font-semibold text-[#fff]">
                   AI
                 </span>
               </div>
             </div>
             <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-ink">
-              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-sage text-xl font-semibold text-white">
+              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-sage text-xl font-semibold text-[#fff]">
                 You
               </span>
             </div>
@@ -94,5 +94,5 @@ export default function SignIn({ searchParams }: PageProps<"/">) {
 
 async function SignInError({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const { error } = await searchParams;
-  return error ? <p className="mt-4 text-red-700">Sign-in failed. Please try again.</p> : null;
+  return error ? <p className="mt-4 text-[#f08a78]">Sign-in failed. Please try again.</p> : null;
 }

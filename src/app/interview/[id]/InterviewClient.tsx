@@ -485,7 +485,7 @@ export default function InterviewClient({
     phase === "speaking"
       ? "animate-pulse bg-blue-500"
       : phase === "recording"
-        ? "animate-pulse bg-red-500"
+        ? "animate-pulse bg-[#c2513f]/150"
         : "bg-ink/20";
   const elapsed = debug ? debugElapsed : recorder.elapsedMs;
   const warn = phase === "recording" && elapsed >= WARN_MS;
@@ -568,7 +568,7 @@ export default function InterviewClient({
             {speaker || "\u00a0"}
           </span>
           <span
-            className={`rounded-lg bg-ink/[0.05] px-3 py-1.5 font-mono text-base tabular-nums ${warn ? "text-amber-700" : "text-ink"}`}
+            className={`rounded-lg bg-ink/[0.05] px-3 py-1.5 font-mono text-base tabular-nums ${warn ? "text-amber" : "text-ink"}`}
             aria-label="Time used"
           >
             {clock(phase === "recording" ? elapsed : 0)} / {clock(LIMIT_MS)}
@@ -582,7 +582,7 @@ export default function InterviewClient({
         </div>
 
         {phase === "recording" && warn && (
-          <p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-900">
+          <p role="alert" className="rounded-xl bg-amber/10 p-3 text-amber">
             30 seconds left. Wrap up your answer. It will be saved automatically at 3:00.
           </p>
         )}
@@ -595,7 +595,7 @@ export default function InterviewClient({
           </div>
         )}
         {phase === "repeat" && (
-          <div role="alert" className="rounded-xl bg-amber-50 p-4 text-amber-900">
+          <div role="alert" className="rounded-xl bg-amber/10 p-4 text-amber">
             <p>We couldn&apos;t hear an answer. Please answer again. The question will play once more first.</p>
             <button onClick={() => question && ask(question)} className="btn-secondary mt-3">
               Answer again
@@ -603,7 +603,7 @@ export default function InterviewClient({
           </div>
         )}
         {phase === "interviewFailed" && (
-          <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">
+          <div role="alert" className="rounded-xl bg-[#c2513f]/15 p-4 text-[#f08a78]">
             <p className="font-semibold">The interview could not continue.</p>
             <p className="mt-1">{error}</p>
             <Link href="/history" className="btn-secondary mt-3">
@@ -612,7 +612,7 @@ export default function InterviewClient({
           </div>
         )}
         {(phase === "failed" || phase === "micError") && (
-          <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">
+          <div role="alert" className="rounded-xl bg-[#c2513f]/15 p-4 text-[#f08a78]">
             <p>{error}</p>
             <button onClick={() => retry.current()} className="btn-secondary mt-3">
               Try again
@@ -668,8 +668,8 @@ export default function InterviewClient({
         </div>
 
         {phase === "recording" && debug && (
-          <div className="border-t border-dashed border-amber-300 p-3">
-            <p className="mb-1.5 text-xs font-semibold tracking-wide text-amber-700 uppercase">Debug: type the answer</p>
+          <div className="border-t border-dashed border-amber/40 p-3">
+            <p className="mb-1.5 text-xs font-semibold tracking-wide text-amber uppercase">Debug: type the answer</p>
             <textarea
               value={debugText}
               onChange={(e) => setDebugText(e.target.value)}
@@ -695,7 +695,7 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
   return (
     <div className={`flex gap-2.5 ${mine ? "flex-row-reverse" : ""}`}>
       <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ${
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-[#fff] ${
           mine ? "bg-sage" : "bg-ink"
         }`}
       >
@@ -717,7 +717,7 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
 function Typing({ who }: { who: "interviewer" | "you" }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-[#fff]">
         {who === "you" ? "You" : "AI"}
       </span>
       <span className="flex gap-1 rounded-2xl rounded-tl-sm bg-ink/[0.05] px-3.5 py-3" aria-label="typing">

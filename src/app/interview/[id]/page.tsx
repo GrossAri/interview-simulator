@@ -41,7 +41,7 @@ export default async function Interview({ params, searchParams }: PageProps<"/in
         {interview.target_role && <span className="pill border-ink/15 bg-paper text-ink/70">{interview.target_role}</span>}
         <span className="pill border-ink/15 bg-paper text-ink/70">{QUESTION_COUNT[interview.length]} questions</span>
         {interview.job_description && <span className="pill border-sage/50 text-sage">Job description ✓</span>}
-        {debug && <span className="pill border-amber-300 bg-amber-50 text-amber-800">Debug</span>}
+        {debug && <span className="pill border-amber/40 bg-amber/10 text-amber">Debug</span>}
       </div>
       {interview.status === "in_progress" ? (
         <InterviewClient interviewId={interview.id} debug={debug} history={history} />

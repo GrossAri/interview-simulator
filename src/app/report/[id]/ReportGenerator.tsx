@@ -42,7 +42,7 @@ export default function ReportGenerator({ interviewId }: { interviewId: string }
   if (state === "working") {
     return (
       <div className="flex items-center gap-3 rounded-lg border p-6" aria-live="polite">
-        <span className="h-3 w-3 animate-pulse rounded-full bg-amber-500" />
+        <span className="h-3 w-3 animate-pulse rounded-full bg-amber/100" />
         <p>
           Writing your report… <span className="text-ink/55">({seconds} s, usually under a minute)</span>
         </p>
@@ -50,7 +50,7 @@ export default function ReportGenerator({ interviewId }: { interviewId: string }
     );
   }
   return (
-    <div role="alert" className="rounded-sm bg-red-50 dark:bg-red-950 p-4 text-red-900 dark:text-red-200">
+    <div role="alert" className="rounded-sm bg-[#c2513f]/15 p-4 text-[#f08a78] ">
       <p className="font-semibold">The report could not be produced.</p>
       <p className="mt-1">{error}</p>
       <button onClick={run} className="btn-primary mt-3">

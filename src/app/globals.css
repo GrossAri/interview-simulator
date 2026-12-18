@@ -3,7 +3,7 @@
 /* dark: classes only apply under a .dark class, which the app never sets: one light theme, whatever the OS uses. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* One calm, light theme: warm paper background, ink text and buttons, one teal accent, a serif for page titles.
+/* One dark theme (Avi, Dec 17: always dark): warm paper background, ink text and buttons, one teal accent, a serif for page titles.
    The call stage on the interview screen is dark on purpose, like a video call. No gradients or glows. */
 
 @theme inline {
@@ -14,12 +14,12 @@
 
 /* Palette (Avi, Dec 17): paper, ink, and three accents. Sharp corners: only avatars and dots are round. */
 @theme {
-  --color-paper: #f7f5f0;
-  --color-sheet: #fbfaf6;
-  --color-ink: #161b22;
-  --color-amber: #d99b26;
-  --color-navy: #2d5377;
-  --color-sage: #2c664c;
+  --color-paper: #161b22;
+  --color-sheet: #1c222b;
+  --color-ink: #f2efe8;
+  --color-amber: #e0a63a;
+  --color-navy: #8fb3d6;
+  --color-sage: #6fbf94;
   --radius-sm: 2px;
   --radius-md: 2px;
   --radius-lg: 3px;
@@ -28,20 +28,20 @@
 }
 
 html {
-  color-scheme: light;
-  background: #f7f5f0;
+  color-scheme: dark;
+  background: #161b22;
 }
 
 body {
-  color: #161b22;
-  background: #f7f5f0;
+  color: #f2efe8;
+  background: #161b22;
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Shared styles, as Tailwind v4 utilities so they combine with other classes. */
 /* Surfaces are set apart by tone, not outlines. */
 @utility card {
-  @apply rounded-sm bg-[#eeeae1];
+  @apply rounded-sm bg-[#1e252f];
 }
 @utility card-pad {
   @apply p-5 sm:p-6;
@@ -66,10 +66,10 @@ body {
   @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-ink/30 bg-transparent text-ink hover:border-ink hover:bg-sheet;
 }
 @utility btn-danger {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-[#a63d2f] text-paper hover:bg-[#8c3226];
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-[#c2513f] text-[#fff] hover:bg-[#d4604d];
 }
 @utility btn-success {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-sage text-paper hover:bg-[#23523d];
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-sage text-paper hover:bg-[#85cda6];
 }
 @utility field {
   @apply w-full rounded-lg border border-ink/25 bg-sheet px-3.5 py-2.5 text-ink placeholder:text-ink/40 focus:border-ink focus:ring-2 focus:ring-amber/30 focus:outline-none;

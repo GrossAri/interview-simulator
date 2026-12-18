@@ -22,7 +22,7 @@ export default async function SignedInShell({ children, wide = false }: { childr
               <span className="block text-ink">{account.name ?? account.email}</span>
               <span className="text-ink/55">{account.isStaff ? `${account.role} account` : account.email}</span>
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sage text-sm font-semibold text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sage text-sm font-semibold text-[#fff]">
               {initial}
             </span>
             <form action="/auth/signout" method="post">

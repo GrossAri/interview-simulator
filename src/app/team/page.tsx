@@ -151,7 +151,7 @@ export default async function Team() {
                       </span>
                     )}
                     {r.aiErrors > 0 && (
-                      <span className="mt-1 block text-xs text-red-700 dark:text-red-300">
+                      <span className="mt-1 block text-xs text-[#f08a78] ">
                         {r.aiErrors} AI error{r.aiErrors > 1 ? "s" : ""}
                       </span>
                     )}
