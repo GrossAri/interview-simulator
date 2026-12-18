@@ -29,52 +29,51 @@ body {
   background-attachment: fixed;
 }
 
-@layer components {
-  /* Surfaces */
-  .card {
-    @apply rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_8px_30px_rgb(0_0_0/0.25)] backdrop-blur-sm;
-  }
-  .card-pad {
-    @apply p-5 sm:p-6;
-  }
-  .eyebrow {
-    @apply text-xs font-semibold tracking-[0.14em] text-indigo-300/90 uppercase;
-  }
-  .muted {
-    @apply text-slate-400;
-  }
-  .gradient-text {
-    @apply bg-gradient-to-r from-indigo-300 via-sky-300 to-violet-300 bg-clip-text text-transparent;
-  }
+/* Shared styles, as Tailwind v4 utilities so they combine with other classes. */
+/* Surfaces */
+@utility card {
+  @apply rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_8px_30px_rgb(0_0_0/0.25)] backdrop-blur-sm;
+}
+@utility card-pad {
+  @apply p-5 sm:p-6;
+}
+@utility eyebrow {
+  @apply text-xs font-semibold tracking-[0.14em] text-indigo-300/90 uppercase;
+}
+@utility muted {
+  @apply text-slate-400;
+}
+@utility gradient-text {
+  @apply bg-gradient-to-r from-indigo-300 via-sky-300 to-violet-300 bg-clip-text text-transparent;
+}
 
-  /* Buttons */
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition
-      focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
-  }
-  .btn-primary {
-    @apply btn bg-gradient-to-r from-indigo-500 to-sky-500 text-white shadow-lg shadow-indigo-900/40 hover:brightness-110;
-  }
-  .btn-secondary {
-    @apply btn border border-white/15 bg-white/5 text-slate-100 hover:bg-white/10;
-  }
-  .btn-danger {
-    @apply btn bg-rose-600 text-white shadow-lg shadow-rose-950/40 hover:bg-rose-500;
-  }
-  .btn-success {
-    @apply btn bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 hover:bg-emerald-400;
-  }
+/* Buttons */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition
+    focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-gradient-to-r from-indigo-500 to-sky-500 text-white shadow-lg shadow-indigo-900/40 hover:brightness-110;
+}
+@utility btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-white/15 bg-white/5 text-slate-100 hover:bg-white/10;
+}
+@utility btn-danger {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-rose-600 text-white shadow-lg shadow-rose-950/40 hover:bg-rose-500;
+}
+@utility btn-success {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 hover:bg-emerald-400;
+}
 
-  /* Form fields */
-  .field {
-    @apply w-full rounded-xl border border-white/10 bg-slate-950/50 px-3.5 py-2.5 text-slate-100 placeholder:text-slate-500
-      focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20 focus:outline-none;
-  }
+/* Form fields */
+@utility field {
+  @apply w-full rounded-xl border border-white/10 bg-slate-950/50 px-3.5 py-2.5 text-slate-100 placeholder:text-slate-500
+    focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20 focus:outline-none;
+}
 
-  /* Status pill */
-  .pill {
-    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
-  }
+/* Status pill */
+@utility pill {
+  @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
 }
 
 /* Thin, dark scrollbars inside panels */
