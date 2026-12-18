@@ -5,6 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 // Asks the server for the report and shows progress (F1: it should appear within 60 seconds).
 // If it cannot be produced, says so and offers Retry (Failure cases). Never shows a report that was not made.
+// Fills quickly at first, then slows, never reaching 100% until the report is there.
+function progress(seconds: number): number {
+  return 95 * (1 - Math.exp(-seconds / 22));
+}
+
 export default function ReportGenerator({ interviewId }: { interviewId: string }) {
   const router = useRouter();
   const [state, setState] = useState<"working" | "failed">("working");
@@ -41,11 +46,19 @@ export default function ReportGenerator({ interviewId }: { interviewId: string }
 
   if (state === "working") {
     return (
-      <div className="flex items-center gap-3 rounded-lg border p-6" aria-live="polite">
-        <span className="h-3 w-3 animate-pulse rounded-full bg-amber/100" />
-        <p>
-          Writing your report… <span className="text-ink/55">({seconds} s, usually under a minute)</span>
-        </p>
+      <div className="card card-pad" aria-live="polite">
+        <p className="text-ink">Writing your report…</p>
+        {/* A bar, not a clock: it eases toward the end over about a minute and finishes when the report arrives. */}
+        <div
+          className="mt-4 h-1.5 overflow-hidden rounded-full bg-ink/10"
+          role="progressbar"
+          aria-label="Writing your report"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress(seconds))}
+        >
+          <div className="h-full bg-amber transition-[width] duration-1000 ease-linear" style={{ width: `${progress(seconds)}%` }} />
+        </div>
       </div>
     );
   }

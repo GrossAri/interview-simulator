@@ -60,11 +60,6 @@ const MIC_MESSAGES: Record<Exclude<MicResult, "ok">, string> = {
   error: "The microphone could not be started. It may be in use by another app. Fix it, then click Try again.",
 };
 
-function clock(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
 // I4 timing of one turn change, in performance.now() ms. Logged to the console with response_ms.
 type Timing = { done: number; saved?: number; question?: number; speech?: number };
 
@@ -567,12 +562,6 @@ export default function InterviewClient({
             <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
             {speaker || "\u00a0"}
           </span>
-          <span
-            className={`rounded-lg bg-ink/[0.05] px-3 py-1.5 font-mono text-base tabular-nums ${warn ? "text-amber" : "text-ink"}`}
-            aria-label="Time used"
-          >
-            {clock(phase === "recording" ? elapsed : 0)} / {clock(LIMIT_MS)}
-          </span>
           <button onClick={finish} disabled={phase !== "recording"} title="Shortcut: Space" className="btn-success px-6 py-3">
             Done answering <kbd className="rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal">Space</kbd>
           </button>
@@ -583,7 +572,7 @@ export default function InterviewClient({
 
         {phase === "recording" && warn && (
           <p role="alert" className="rounded-xl bg-amber/10 p-3 text-amber">
-            30 seconds left. Wrap up your answer. It will be saved automatically at 3:00.
+            About 30 seconds left. Start wrapping up your answer; it will be saved automatically when time runs out.
           </p>
         )}
         {phase === "blocked" && (
