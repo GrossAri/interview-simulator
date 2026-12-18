@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/auth";
 import { debugAllowed } from "@/lib/debug";
 import { getOwnInterview, QUESTION_COUNT } from "@/lib/interviews";
+import { createClient } from "@/lib/supabase/server";
 import SignedInShell from "../../SignedInShell";
 import InterviewClient from "./InterviewClient";
 
@@ -20,6 +21,19 @@ export default async function Interview({ params, searchParams }: PageProps<"/in
   const interview = await getOwnInterview(account.id, id);
   if (!interview) notFound();
 
+  // The conversation so far, so a reload shows it again (the current unanswered question is added by the client).
+  const { data: turns } = await (await createClient())
+    .from("turns")
+    .select("id, position, question_text, transcript")
+    .eq("interview_id", interview.id)
+    .order("position");
+  const history = (turns ?? [])
+    .filter((t) => t.transcript !== null)
+    .flatMap((t) => [
+      { id: t.id as string, who: "interviewer" as const, text: t.question_text as string },
+      { id: `${t.id}-answer`, who: "you" as const, text: t.transcript as string },
+    ]);
+
   return (
     <SignedInShell wide>
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -30,7 +44,7 @@ export default async function Interview({ params, searchParams }: PageProps<"/in
         {debug && <span className="pill border-amber-400/40 bg-amber-400/10 text-amber-300">Debug</span>}
       </div>
       {interview.status === "in_progress" ? (
-        <InterviewClient interviewId={interview.id} debug={debug} />
+        <InterviewClient interviewId={interview.id} debug={debug} history={history} />
       ) : (
         <div className="card card-pad mx-auto mt-10 max-w-xl text-center">
           <p className="text-slate-200">This interview has ended ({ENDED[interview.status] ?? interview.status}). Your saved answers are kept.</p>

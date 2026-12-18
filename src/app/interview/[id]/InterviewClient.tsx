@@ -22,7 +22,7 @@ type Question = {
 };
 type QuestionReply = ({ done: false } & Question) | { done: true; status: string };
 // One line of the on-screen conversation: what the interviewer said, and the user's saved answers.
-type Message = { id: string; who: "interviewer" | "you"; text: string };
+export type Message = { id: string; who: "interviewer" | "you"; text: string };
 
 // The spoken question starts with no silence, and the first ~0.5 s was lost while the sound output woke up.
 // Playing through Web Audio keeps the output running from LEAD_IN_S before the first word.
@@ -69,9 +69,17 @@ function clock(ms: number): string {
 type Timing = { done: number; saved?: number; question?: number; speech?: number };
 
 // debug: staff debug interview (localhost): no microphone and no voice; answers are typed (src/lib/debug.ts).
-export default function InterviewClient({ interviewId, debug = false }: { interviewId: string; debug?: boolean }) {
+export default function InterviewClient({
+  interviewId,
+  debug = false,
+  history = [],
+}: {
+  interviewId: string;
+  debug?: boolean;
+  history?: Message[];
+}) {
   const [debugText, setDebugText] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(history);
   const [spokenWords, setSpokenWords] = useState(Number.POSITIVE_INFINITY); // words of the current question shown so far
   const wordTimer = useRef<number | null>(null);
   const chatBox = useRef<HTMLDivElement>(null);
