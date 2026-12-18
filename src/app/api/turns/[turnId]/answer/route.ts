@@ -1,6 +1,9 @@
 import { getAccount } from "@/lib/auth";
 import { transcribe, type Word } from "@/lib/ai";
 import { getOwnInterview, isUuid } from "@/lib/interviews";
+import { debugAllowed, debugWords } from "@/lib/debug";
+import { failInterview } from "@/lib/lifecycle";
+import { parseVoice } from "@/lib/voice";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,8 +40,34 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
   if (interview.status !== "in_progress") return fail(409, "This interview has already ended.");
   if (turn.transcript !== null) return fail(409, "This answer is already saved.");
 
-  // Validate the upload.
   const form = await req.formData().catch(() => null);
+
+  // Debug interviews (staff, localhost): a typed answer instead of audio. No storage, no transcription.
+  const debugText = String(form?.get("debug_text") ?? "").trim();
+  if (debugText) {
+    if (!debugAllowed(account)) return fail(403, "Typed answers are only for staff debug interviews.");
+    const words = debugWords(debugText);
+    const recording = Math.round((words.at(-1)?.end ?? 1) * 1000) + 500;
+    const { data: saved, error } = await createAdminClient()
+      .from("turns")
+      .update({
+        transcript: debugText,
+        words,
+        recording_ms: recording,
+        time_to_start_ms: 1000,
+        answer_length_ms: recording - 1000,
+        answered_at: new Date().toISOString(),
+      })
+      .eq("id", turn.id)
+      .is("transcript", null)
+      .select("id")
+      .maybeSingle();
+    if (error) return fail(500, `Your answer could not be saved: ${error.message}`);
+    if (!saved) return fail(409, "This answer is already saved.");
+    return Response.json({ saved: true, transcript: debugText });
+  }
+
+  // Validate the upload.
   const audio = form?.get("audio");
   const recordingMs = Number(form?.get("recording_ms"));
   if (!(audio instanceof File) || audio.size === 0) return fail(400, "No recording was received.");
@@ -85,8 +114,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
       turnId: turn.id,
     });
   } catch (e) {
-    console.error("Transcription failed", e);
-    return fail(502, "Your answer could not be transcribed just now (the AI service failed). Try again.");
+    console.error("Transcription failed twice", e);
+    // The audio is already in storage; keep its path on the turn ("save ... with what was captured").
+    await admin.from("turns").update({ audio_path: audioPath }).eq("id", turn.id).is("transcript", null);
+    return failInterview(interview.id, "Your answer could not be transcribed");
   }
 
   // Nothing transcribed: never save an empty answer (Failure cases).
@@ -126,6 +157,14 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
     .maybeSingle();
   if (saveError) return fail(500, `Your answer could not be saved: ${saveError.message}`);
   if (!saved) return fail(409, "This answer is already saved.");
+
+  // Voice analysis (extra): saved on its own, so a missing column (migration 005 not run yet) or a malformed
+  // summary never costs the user their answer.
+  const voice = parseVoice(form?.get("voice"));
+  if (voice) {
+    const { error: voiceError } = await admin.from("turns").update({ voice }).eq("id", turn.id);
+    if (voiceError) console.warn("Voice summary not saved:", voiceError.message);
+  }
 
   return Response.json({ saved: true, transcript: stt.text });
 }

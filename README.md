@@ -16,3 +16,5 @@ Spec: [spec.md](spec.md) · Design and decisions: [ARCHITECTURE.md](ARCHITECTURE
 5. **Vercel:** import the GitHub repo, add the same env vars as `.env.local` (plus `OPENAI_API_KEY`, `TEAM_EMAILS`, optional `INSTRUCTOR_EMAILS`), deploy. Vercel serves HTTPS only (P5).
 
 Live site: https://interview-simulator-ruddy.vercel.app/
+
+For deployment commit: Includes Avi's stacked PRs
