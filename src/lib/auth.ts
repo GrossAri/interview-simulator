@@ -1,5 +1,4 @@
 import "server-only";
-import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createAdminClient } from "./supabase/admin";
@@ -35,10 +34,6 @@ export function roleFor(email: string): Role {
 // Creates the account row if it is missing and keeps the saved role in step with the env lists.
 // The role is worked out on every request; the role column is only a copy.
 export async function getAccount(): Promise<Account | null> {
-  // Checking the session reads the clock (token expiry). io() tells Cache Components that this happens at request
-  // time, so the dev overlay's "unstable value Date.now() while prerendering" does not fire. Resolves at once
-  // during a real request.
-  await io();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
