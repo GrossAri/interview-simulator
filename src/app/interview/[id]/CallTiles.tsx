@@ -52,14 +52,23 @@ export function InterviewerTile({
   speaking,
   thinking,
   caption,
+  left = false,
 }: {
   analyser: RefObject<AnalyserNode | null>;
   speaking: boolean;
   thinking: boolean;
   caption: string | null;
+  left?: boolean; // the interviewer has left the call (end of the interview)
 }) {
   const buf = useRef<Float32Array<ArrayBuffer> | null>(null);
   const ring = useRing(() => analyserLevel(analyser.current, buf), speaking);
+  if (left) {
+    return (
+      <div className={TILE}>
+        <p className="font-mono text-xs tracking-widest text-white/45 uppercase">The interviewer left the call</p>
+      </div>
+    );
+  }
   return (
     <div className={TILE}>
       <div ref={ring} className="relative flex items-center justify-center" style={{ ["--level" as string]: 0 }}>

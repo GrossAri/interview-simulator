@@ -51,6 +51,8 @@ type Phase =
   | "micError"
   | "failed"
   | "ending"
+  | "closing" // the questions ran out: the interviewer says goodbye on the call
+  | "left" // the interviewer left the call; you leave with Leave call
   | "ended"
   | "interviewFailed"; // the AI failed twice: the server saved the interview as failed (no Try again)
 
@@ -299,19 +301,35 @@ export default function InterviewClient({
         releaseMic();
         releaseAudio();
         setEndedStatus(reply.status);
-        setClosingText(reply.closing?.text ?? null);
-        setPhase("ended");
-        if (reply.status !== "completed" || debug) return;
-        // The interviewer closes out loud: their answer to the candidate's questions when there is one,
-        // otherwise a fixed line recorded once in the same voice. A voice failure only skips the sound.
-        if (reply.closing) {
-          fetch(`/api/turns/${reply.closing.turnId}/speech?part=reply`)
-            .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-            .then((b) => new Audio(URL.createObjectURL(b)).play())
-            .catch(() => new Audio("/closing.mp3").play().catch(() => {}));
-        } else {
-          new Audio("/closing.mp3").play().catch(() => {});
+        if (reply.status !== "completed") {
+          setPhase("ended");
+          return;
         }
+        // Like a video call: the interviewer says goodbye on the call, then leaves; you leave with Leave call.
+        // The words: their answer to the candidate's questions when there is one, otherwise a fixed line
+        // recorded once in the same voice. A voice failure only skips the sound.
+        const words = reply.closing?.text ?? CLOSING;
+        setClosingText(words);
+        setMessages((m) => [...m, { id: "closing", who: "interviewer", text: words }]);
+        setPhase("closing");
+        if (debug) {
+          setPhase("left");
+          return;
+        }
+        const playUrl = (url: string) =>
+          new Promise<void>((resolve, reject) => {
+            const a = new Audio(url);
+            a.onended = () => resolve();
+            a.onerror = () => reject(new Error("audio"));
+            a.play().catch(reject);
+          });
+        const speech = reply.closing
+          ? fetch(`/api/turns/${reply.closing.turnId}/speech?part=reply`)
+              .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+              .then((b) => playUrl(URL.createObjectURL(b)))
+              .catch(() => playUrl("/closing.mp3"))
+          : playUrl("/closing.mp3");
+        speech.catch(() => {}).finally(() => setPhase((p) => (p === "closing" ? "left" : p)));
         return;
       }
       stopPlayback();
@@ -486,7 +504,11 @@ export default function InterviewClient({
   useEffect(() => releaseAudio, [releaseAudio]);
 
   const speaker =
-    phase === "speaking"
+    phase === "closing"
+      ? "The interviewer is saying goodbye"
+      : phase === "left"
+        ? "The interviewer left the call"
+        : phase === "speaking"
       ? "Interviewer is speaking"
       : phase === "recording"
         ? "You are answering"
@@ -496,10 +518,10 @@ export default function InterviewClient({
             ? "Interviewer"
             : "";
   const dot =
-    phase === "speaking"
-      ? "animate-pulse bg-blue-500"
+    phase === "speaking" || phase === "closing"
+      ? "animate-pulse bg-navy"
       : phase === "recording"
-        ? "animate-pulse bg-[#c2513f]/150"
+        ? "animate-pulse bg-[#c2513f]"
         : "bg-ink/20";
   const elapsed = debug ? debugElapsed : recorder.elapsedMs;
   const warn = phase === "recording" && elapsed >= WARN_MS;
@@ -569,9 +591,10 @@ export default function InterviewClient({
           <div className="absolute inset-0">
             <InterviewerTile
               analyser={speakAnalyser}
-              speaking={phase === "speaking"}
+              speaking={phase === "speaking" || phase === "closing"}
               thinking={phase === "thinking" || phase === "loading" || phase === "fetchingAudio"}
               caption={null}
+              left={phase === "left"}
             />
           </div>
           <div className="absolute top-3 right-3 w-24 sm:top-4 sm:right-4 sm:w-56 xl:w-72">
@@ -586,12 +609,21 @@ export default function InterviewClient({
             <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
             {speaker || "\u00a0"}
           </span>
-          <button onClick={finish} disabled={phase !== "recording"} title="Shortcut: Space" className="btn-success px-6 py-3">
-            Done answering <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal sm:inline">Space</kbd>
-          </button>
-          <button onClick={endInterview} disabled={phase === "ending"} className="btn-danger py-3">
-            {phase === "ending" ? "Ending…" : "End interview"}
-          </button>
+          {phase === "closing" || phase === "left" ? (
+            <button onClick={() => setPhase("ended")} className="btn-danger px-6 py-3">
+              Leave call
+            </button>
+          ) : (
+            <>
+              <button onClick={finish} disabled={phase !== "recording"} title="Shortcut: Space" className="btn-success px-6 py-3">
+                Done answering{" "}
+                <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal sm:inline">Space</kbd>
+              </button>
+              <button onClick={endInterview} disabled={phase === "ending"} className="btn-danger py-3">
+                {phase === "ending" ? "Ending…" : "End interview"}
+              </button>
+            </>
+          )}
         </div>
 
         {phase === "recording" && warn && (
