@@ -19,7 +19,8 @@ const fail = (status: number, error: string, code?: string) => Response.json({ e
 // POST: one recorded answer (I2, D1). Stores the audio, transcribes it on the server, works out time to start
 // and answer length (ARCHITECTURE.md decision a) and saves them on the turn. Owner only (P1).
 // Form fields: audio (the recording), recording_ms (the browser's recording duration), and speech_start_ms
-// (optional: when the browser's mic level first showed speech, ms after recording started).
+// (optional: when the browser's mic level first showed speech, ms after recording started), and speech_detected
+// (optional "true"/"false": whether the mic level showed speech at all; left out when it could not be measured).
 export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/answer">) {
   const account = await getAccount();
   if (!account?.noticeAcceptedAt) return fail(401, "Not signed in");
@@ -82,6 +83,13 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
   if (speechStartMs !== null && (!Number.isInteger(speechStartMs) || speechStartMs < 0 || speechStartMs > recordingMs)) {
     return fail(400, "The speech start time is invalid.");
   }
+  const speechDetected = form?.get("speech_detected") ?? null;
+  if (speechDetected !== null && speechDetected !== "true" && speechDetected !== "false") {
+    return fail(400, "The speech flag is invalid.");
+  }
+  // The mic level never showed speech: whatever whisper would make of the silence (it invents text, primed by the
+  // filler prompt), there is no answer. Nothing is stored or transcribed.
+  if (speechDetected === "false") return nothingTranscribed();
 
   // Store first, so the audio is kept even if transcription fails (F6 keeps "what was captured").
   // upsert: a retake after "nothing transcribed" replaces the empty attempt at the same path.
@@ -113,8 +121,13 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
   }
 
   // Nothing transcribed: never save an empty answer (Failure cases).
-  if (!hasSpeech(stt.text) || stt.words.length === 0 || isPromptEcho(stt.text, stt.prompt)) {
-    return fail(422, "We couldn't hear an answer. Please answer again.", "nothing_transcribed");
+  if (
+    !hasSpeech(stt.text) ||
+    stt.words.length === 0 ||
+    isPromptEcho(stt.text, stt.prompt) ||
+    allNoSpeech(stt.noSpeechProbs)
+  ) {
+    return nothingTranscribed();
   }
 
   // Decision (a): second 0 of the audio is the end of the question. Time to start comes from the browser's mic
@@ -158,6 +171,16 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
 
 function firstWordStart(words: Word[]): number {
   return Math.max(0, Math.min(...words.map((w) => w.start)));
+}
+
+function nothingTranscribed() {
+  return fail(422, "We couldn't hear an answer. Please answer again.", "nothing_transcribed");
+}
+
+// Whisper's own estimate per segment that it heard no speech. Every segment above this = invented text.
+const NO_SPEECH_PROB = 0.6;
+function allNoSpeech(probs: number[]): boolean {
+  return probs.length > 0 && probs.every((p) => p > NO_SPEECH_PROB);
 }
 
 // On silence whisper can return only dots or an ellipsis ("… …"). An answer needs at least one letter or digit.

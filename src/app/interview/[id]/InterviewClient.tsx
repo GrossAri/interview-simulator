@@ -376,6 +376,7 @@ export default function InterviewClient({
     form.append("audio", rec.blob, `answer.${ext}`);
     form.append("recording_ms", String(rec.recordingMs));
     if (rec.speechStartMs !== null) form.append("speech_start_ms", String(rec.speechStartMs));
+    if (rec.speechDetected !== null) form.append("speech_detected", String(rec.speechDetected));
     if (rec.voice) form.append("voice", JSON.stringify(rec.voice));
     const res = await fetch(`/api/turns/${q.turnId}/answer`, { method: "POST", body: form }).catch(() => null);
     if (!res) {
@@ -432,7 +433,7 @@ export default function InterviewClient({
         finishing.current = false;
         return;
       }
-      pending.current = { blob: new Blob([], { type: "audio/webm" }), recordingMs: 1, speechStartMs: null, voice: null };
+      pending.current = { blob: new Blob([], { type: "audio/webm" }), recordingMs: 1, speechStartMs: null, voice: null, speechDetected: null };
       await upload();
       return;
     }

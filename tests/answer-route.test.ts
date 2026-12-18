@@ -72,16 +72,20 @@ function signIn(id: string | null, noticeAccepted = true) {
   );
 }
 
-function stt(text: string, words = WORDS, durationSec = 30.4) {
-  vi.mocked(transcribe).mockResolvedValue({ text, words, durationSec, prompt: PROMPT });
+function stt(text: string, words = WORDS, noSpeechProbs = [0.05], durationSec = 30.4) {
+  vi.mocked(transcribe).mockResolvedValue({ text, words, durationSec, noSpeechProbs, prompt: PROMPT });
 }
 
-function post(fields: { audio?: Blob | null; recording_ms?: string; speech_start_ms?: string }, turnId = TURN) {
+function post(
+  fields: { audio?: Blob | null; recording_ms?: string; speech_start_ms?: string; speech_detected?: string },
+  turnId = TURN,
+) {
   const form = new FormData();
   const audio = fields.audio === undefined ? new Blob([new Uint8Array(100)], { type: "audio/webm;codecs=opus" }) : fields.audio;
   if (audio) form.append("audio", audio, "answer.webm");
   form.append("recording_ms", fields.recording_ms ?? "30442");
   if (fields.speech_start_ms !== undefined) form.append("speech_start_ms", fields.speech_start_ms);
+  if (fields.speech_detected !== undefined) form.append("speech_detected", fields.speech_detected);
   const req = new Request(`http://localhost/api/turns/${turnId}/answer`, { method: "POST", body: form });
   return POST(req, { params: Promise.resolve({ turnId }) } as Parameters<typeof POST>[1]);
 }
@@ -192,6 +196,49 @@ describe("nothing transcribed (422)", () => {
     expect((await res.json()).code).toBe("nothing_transcribed");
     expect(turn().transcript).toBeNull();
     expect(state.updates).toHaveLength(0);
+  });
+});
+
+describe("whisper inventing text from silence (422)", () => {
+  // Seen on the live site after ~2 s of saying nothing: "... ...", "CHIRPING", "And, uh, yeah."
+  it("the browser heard no speech: 422 whatever whisper would say, nothing stored or transcribed", async () => {
+    stt("And, uh, yeah.");
+    const res = await post({ speech_detected: "false" });
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("nothing_transcribed");
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(state.uploads).toHaveLength(0);
+    expect(turn().transcript).toBeNull();
+  });
+
+  it("the browser heard speech: saved as usual", async () => {
+    expect((await post({ speech_detected: "true", speech_start_ms: "1200" })).status).toBe(200);
+    expect(turn().transcript).toBe("Um, so, I led the project.");
+  });
+
+  it("a flag that is not true or false is a bad upload", async () => {
+    expect((await post({ speech_detected: "maybe" })).status).toBe(400);
+  });
+
+  it.each([
+    ["CHIRPING", [0.91]],
+    ["And, uh, yeah.", [0.75, 0.62]],
+  ])("every segment is probably not speech (%s): 422, no answer saved", async (text, probs) => {
+    stt(text, [{ word: text, start: 0.5, end: 1 }], probs);
+    const res = await post({});
+    expect(res.status).toBe(422);
+    expect(turn().transcript).toBeNull();
+    expect(state.updates).toHaveLength(0);
+  });
+
+  it("one segment that is probably speech keeps the answer", async () => {
+    stt("And, uh, yeah. I led the project.", WORDS, [0.9, 0.1]);
+    expect((await post({})).status).toBe(200);
+  });
+
+  it("exactly 0.6 is not above the limit", async () => {
+    stt("Yes.", WORDS, [0.6]);
+    expect((await post({})).status).toBe(200);
   });
 });
 

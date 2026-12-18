@@ -197,7 +197,7 @@ export async function transcribe(opts: {
   type: string;
   interviewId: string;
   turnId: string;
-}): Promise<{ text: string; words: Word[]; durationSec: number; prompt: string }> {
+}): Promise<{ text: string; words: Word[]; durationSec: number; noSpeechProbs: number[]; prompt: string }> {
   const prompt = (await loadPrompt(TRANSCRIBE_PROMPT)).trim();
   const { result } = await loggedWithRetry(
     {
@@ -214,16 +214,17 @@ export async function transcribe(opts: {
           model: TRANSCRIBE_MODEL,
           file: await toFile(opts.audio, opts.filename, { type: opts.type }),
           response_format: "verbose_json",
-          timestamp_granularities: ["word"],
+          timestamp_granularities: ["word", "segment"], // segments carry no_speech_prob
           prompt,
         },
         { timeout: TRANSCRIBE_TIMEOUT_MS },
       );
       const text = res.text.trim();
       const words: Word[] = (res.words ?? []).map((w) => ({ word: w.word, start: w.start, end: w.end }));
+      const noSpeechProbs = (res.segments ?? []).map((seg) => seg.no_speech_prob);
       return {
-        result: { text, words, durationSec: res.duration },
-        output: { text, words, duration: res.duration, language: res.language },
+        result: { text, words, durationSec: res.duration, noSpeechProbs },
+        output: { text, words, duration: res.duration, language: res.language, no_speech_probs: noSpeechProbs },
         costUsd: (res.duration / 60) * PRICES[TRANSCRIBE_MODEL].perMinute,
       };
     },
