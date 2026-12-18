@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireAccount } from "@/lib/auth";
 
 // Top bar for signed-in screens. Also the gate: signed out -> sign-in page, notice not accepted -> /notice.
-export default async function SignedInShell({ children }: { children: React.ReactNode }) {
+// wide: the interview screen (a call layout) uses more of the screen.
+export default async function SignedInShell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   const account = await requireAccount();
   return (
     <div className="flex flex-1 flex-col">
@@ -19,7 +20,7 @@ export default async function SignedInShell({ children }: { children: React.Reac
           <button className="underline">Sign out</button>
         </form>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 p-6">{children}</main>
+      <main className={`mx-auto w-full flex-1 p-6 ${wide ? "max-w-7xl" : "max-w-3xl"}`}>{children}</main>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export default async function Interview({ params }: PageProps<"/interview/[id]">
   if (!interview) notFound();
 
   return (
-    <SignedInShell>
+    <SignedInShell wide>
       <p className="text-sm text-zinc-500 dark:text-zinc-300">
         Behavioral interview
         {interview.target_role && ` · ${interview.target_role}`} · {QUESTION_COUNT[interview.length]} questions

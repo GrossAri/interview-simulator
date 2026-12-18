@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useRef, useState, type RefObject } from "react";
+
+// The two "video call" tiles of the interview screen (extra, look only): the interviewer as an avatar whose ring
+// moves with its voice, and the user's own camera. The camera is shown to the user only: never recorded, never
+// uploaded. The rings are driven by requestAnimationFrame writing a CSS variable, so nothing re-renders per frame.
+
+function useRing(read: () => number, active: boolean) {
+  const ring = useRef<HTMLDivElement>(null);
+  const readRef = useRef(read);
+  useEffect(() => {
+    readRef.current = read;
+  }, [read]);
+  useEffect(() => {
+    const el = ring.current;
+    if (!el) return;
+    if (!active) {
+      el.style.setProperty("--level", "0");
+      return;
+    }
+    let frame = 0;
+    let smooth = 0;
+    const tick = () => {
+      const target = Math.min(1, readRef.current());
+      smooth += (target - smooth) * 0.35; // ease, so the ring breathes instead of flickering
+      el.style.setProperty("--level", smooth.toFixed(3));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+  return ring;
+}
+
+// Loudness of what an AnalyserNode is hearing, scaled to about 0..1 for speech.
+function analyserLevel(analyser: AnalyserNode | null, buf: { current: Float32Array<ArrayBuffer> | null }): number {
+  if (!analyser) return 0;
+  if (!buf.current || buf.current.length !== analyser.fftSize) buf.current = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buf.current);
+  let sum = 0;
+  for (const x of buf.current) sum += x * x;
+  return Math.sqrt(sum / buf.current.length) * 6;
+}
+
+const TILE = "relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-zinc-900 ring-1 ring-white/10";
+const NAME = "absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white";
+
+export function InterviewerTile({
+  analyser,
+  speaking,
+  thinking,
+  caption,
+}: {
+  analyser: RefObject<AnalyserNode | null>;
+  speaking: boolean;
+  thinking: boolean;
+  caption: string | null;
+}) {
+  const buf = useRef<Float32Array<ArrayBuffer> | null>(null);
+  const ring = useRing(() => analyserLevel(analyser.current, buf), speaking);
+  return (
+    <div className={`${TILE} bg-gradient-to-br from-zinc-800 to-zinc-950`}>
+      <div ref={ring} className="relative flex items-center justify-center" style={{ ["--level" as string]: 0 }}>
+        {/* Voice rings: grow and fade with the interviewer's loudness. */}
+        <span
+          className="absolute h-28 w-28 rounded-full bg-sky-400/25 transition-transform duration-75 sm:h-36 sm:w-36"
+          style={{ transform: "scale(calc(1 + var(--level) * 0.9))" }}
+        />
+        <span
+          className="absolute h-28 w-28 rounded-full border-2 border-sky-300/60 transition-transform duration-75 sm:h-36 sm:w-36"
+          style={{ transform: "scale(calc(1 + var(--level) * 0.45))" }}
+        />
+        <div className="relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-3xl font-semibold text-white shadow-lg sm:h-36 sm:w-36 sm:text-4xl">
+          AI
+        </div>
+      </div>
+      {thinking && (
+        <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-black/60 px-3 py-1.5" aria-hidden>
+          {[0, 150, 300].map((d) => (
+            <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-white" style={{ animationDelay: `${d}ms` }} />
+          ))}
+        </div>
+      )}
+      {caption && (
+        <p className="absolute inset-x-4 bottom-12 mx-auto max-w-xl rounded-lg bg-black/70 px-3 py-2 text-center text-sm text-white sm:text-base">
+          {caption}
+        </p>
+      )}
+      <span className={NAME}>Interviewer{speaking ? " · speaking" : thinking ? " · thinking" : ""}</span>
+    </div>
+  );
+}
+
+type Cam = "starting" | "on" | "off" | "unavailable";
+
+export function SelfTile({ level, recording }: { level: RefObject<number>; recording: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const [cam, setCam] = useState<Cam>("starting");
+  const [wanted, setWanted] = useState(true);
+  const ring = useRing(() => level.current * 8, recording);
+
+  useEffect(() => {
+    if (!wanted) return;
+    let cancelled = false;
+    navigator.mediaDevices
+      ?.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: "user" }, audio: false })
+      .then((s) => {
+        if (cancelled) return s.getTracks().forEach((t) => t.stop());
+        stream.current = s;
+        if (video.current) video.current.srcObject = s;
+        setCam("on");
+      })
+      .catch(() => !cancelled && setCam("unavailable"));
+    return () => {
+      cancelled = true;
+      stream.current?.getTracks().forEach((t) => t.stop());
+      stream.current = null;
+    };
+  }, [wanted]);
+
+  const toggle = () => {
+    if (wanted) setCam("off");
+    else setCam("starting");
+    setWanted((w) => !w);
+  };
+
+  return (
+    <div
+      ref={ring}
+      className={TILE}
+      style={{
+        ["--level" as string]: 0,
+        boxShadow: recording ? "0 0 0 calc(2px + var(--level) * 6px) rgb(34 197 94 / 0.8)" : undefined,
+      }}
+    >
+      <video
+        ref={video}
+        autoPlay
+        muted
+        playsInline
+        className={`h-full w-full -scale-x-100 object-cover ${cam === "on" ? "" : "hidden"}`}
+      />
+      {cam !== "on" && (
+        <div className="flex flex-col items-center gap-2 text-zinc-300">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-zinc-700 text-2xl font-semibold text-white">
+            You
+          </div>
+          <p className="px-4 text-center text-xs">
+            {cam === "starting" && "Starting camera…"}
+            {cam === "off" && "Camera off"}
+            {cam === "unavailable" && "Camera not available. Your answer is still recorded by voice."}
+          </p>
+        </div>
+      )}
+      {recording && (
+        <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC
+        </span>
+      )}
+      <span className={NAME}>You</span>
+      <button
+        type="button"
+        onClick={toggle}
+        className="absolute right-3 bottom-3 rounded-md bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/80"
+        title="The camera is only shown to you. It is never recorded or uploaded."
+      >
+        {wanted ? "Camera off" : "Camera on"}
+      </button>
+    </div>
+  );
+}

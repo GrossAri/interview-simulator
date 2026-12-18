@@ -9,6 +9,10 @@ import { detectPitch, summarizeVoice, type VoiceSummary } from "@/lib/voice";
 
 export const WARN_MS = 150_000; // 2:30: warn the user (I6)
 export const LIMIT_MS = 180_000; // 3:00: the turn ends (I6)
+// Hands-free (extra, off by default because I2 says only Done ends a turn): after the user has started speaking,
+// this much silence ends the turn. Longer than acceptance check 3's 15 seconds.
+export const SILENCE_END_MS = 20_000;
+export const SILENCE_HINT_MS = 10_000;
 
 // Chrome/Edge record webm (opus), Safari records mp4. The server accepts both.
 const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
@@ -52,8 +56,15 @@ function newRecognition(): Recognition | null {
   return Ctor ? new Ctor() : null;
 }
 
-export function useAnswerRecorder(onLimit: () => void) {
+export function useAnswerRecorder(onLimit: () => void, opts: { autoFinish: boolean } = { autoFinish: false }) {
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [silenceMs, setSilenceMs] = useState(0); // silence since the user last spoke (0 until they start)
+  const level = useRef(0); // the latest mic loudness (0..1-ish), for the on-screen ring; read, not rendered
+  const lastLoudAt = useRef<number | null>(null); // ms after recording start when the mic last heard the user
+  const autoFinish = useRef(opts.autoFinish);
+  useEffect(() => {
+    autoFinish.current = opts.autoFinish;
+  }, [opts.autoFinish]);
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
   const [liveUnavailable, setLiveUnavailable] = useState(false);
@@ -63,7 +74,7 @@ export function useAnswerRecorder(onLimit: () => void) {
   const chunks = useRef<Blob[]>([]);
   const startedAt = useRef(0);
   const timer = useRef<number | null>(null);
-  const level = useRef<{ ctx: AudioContext; interval: number } | null>(null); // the speech-start detector
+  const detector = useRef<{ ctx: AudioContext; interval: number } | null>(null); // the speech-start detector
   const speechStartMs = useRef<number | null>(null);
   const voice = useRef<{ ctx: AudioContext; interval: number; summary: () => VoiceSummary } | null>(null);
   const recognition = useRef<Recognition | null>(null);
@@ -156,10 +167,10 @@ export function useAnswerRecorder(onLimit: () => void) {
   };
 
   const stopLevel = useCallback(() => {
-    if (!level.current) return;
-    window.clearInterval(level.current.interval);
-    level.current.ctx.close().catch(() => {});
-    level.current = null;
+    if (!detector.current) return;
+    window.clearInterval(detector.current.interval);
+    detector.current.ctx.close().catch(() => {});
+    detector.current = null;
   }, []);
 
   // Watch the mic level until speech has lasted SPEECH_HOLD_MS, then note when that speech began.
@@ -193,9 +204,9 @@ export function useAnswerRecorder(onLimit: () => void) {
           runStart = null;
         }
       }, LEVEL_EVERY_MS);
-      level.current = { ctx, interval };
+      detector.current = { ctx, interval };
     } catch {
-      level.current = null;
+      detector.current = null;
     }
   }, [stopLevel]);
 
@@ -232,7 +243,9 @@ export function useAnswerRecorder(onLimit: () => void) {
           let sum = 0;
           for (const x of samples) sum += x * x;
           const rms = Math.sqrt(sum / samples.length);
+          level.current = rms;
           if (rms <= SPEECH_RMS) return;
+          lastLoudAt.current = performance.now() - startedAt.current;
           voicedMs += EVERY_MS;
           loudness.push(20 * Math.log10(rms));
           const hz = detectPitch(samples, ctx.sampleRate);
@@ -263,6 +276,9 @@ export function useAnswerRecorder(onLimit: () => void) {
     startVoice(stream.current);
 
     setElapsedMs(0);
+    setSilenceMs(0);
+    lastLoudAt.current = null;
+    level.current = 0;
     setFinalText("");
     setInterimText("");
     setLiveUnavailable(false);
@@ -273,7 +289,10 @@ export function useAnswerRecorder(onLimit: () => void) {
     timer.current = window.setInterval(() => {
       const ms = performance.now() - startedAt.current;
       setElapsedMs(Math.min(ms, LIMIT_MS));
-      if (ms >= LIMIT_MS && !limitHit) {
+      const silence = lastLoudAt.current === null ? 0 : ms - lastLoudAt.current;
+      setSilenceMs(silence);
+      const silentEnd = autoFinish.current && silence >= SILENCE_END_MS;
+      if ((ms >= LIMIT_MS || silentEnd) && !limitHit) {
         limitHit = true;
         onLimitRef.current();
       }
@@ -316,5 +335,5 @@ export function useAnswerRecorder(onLimit: () => void) {
 
   useEffect(() => release, [release]);
 
-  return { prepareMic, start, stop, release, elapsedMs, finalText, interimText, liveUnavailable };
+  return { prepareMic, start, stop, release, elapsedMs, silenceMs, level, finalText, interimText, liveUnavailable };
 }

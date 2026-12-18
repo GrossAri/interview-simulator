@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LIMIT_MS, useAnswerRecorder, WARN_MS, type MicResult, type Recording } from "./useAnswerRecorder";
+import { InterviewerTile, SelfTile } from "./CallTiles";
+import {
+  LIMIT_MS,
+  SILENCE_END_MS,
+  SILENCE_HINT_MS,
+  useAnswerRecorder,
+  WARN_MS,
+  type MicResult,
+  type Recording,
+} from "./useAnswerRecorder";
 
 type Question = {
   turnId: string;
@@ -83,8 +92,21 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
   const endRef = useRef<() => void>(() => {});
   const getQuestionRef = useRef<(after: "load" | "answer") => void>(() => {});
 
+  const speakAnalyser = useRef<AnalyserNode | null>(null); // the interviewer's voice, for the avatar ring
+  const transcriptBox = useRef<HTMLDivElement>(null);
+  // Hands-free (extra): end the answer after 20 s of silence. Off by default (I2: only Done ends a turn).
+  const [autoFinish, setAutoFinish] = useState(false);
+  useEffect(() => {
+    if (localStorage.getItem("autoFinish") === "1") queueMicrotask(() => setAutoFinish(true));
+  }, []);
+  const toggleAutoFinish = () =>
+    setAutoFinish((on) => {
+      localStorage.setItem("autoFinish", on ? "0" : "1");
+      return !on;
+    });
+
   const finishRef = useRef<() => void>(() => {});
-  const recorder = useAnswerRecorder(() => finishRef.current());
+  const recorder = useAnswerRecorder(() => finishRef.current(), { autoFinish });
   const { prepareMic, start: startRecording, stop: stopRecording, release: releaseMic } = recorder;
 
   const fail = useCallback((message: string, again: () => void, p: Phase = "failed") => {
@@ -182,7 +204,12 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     stopPlayback();
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(ctx.destination);
+    if (!speakAnalyser.current || speakAnalyser.current.context !== ctx) {
+      speakAnalyser.current = ctx.createAnalyser();
+      speakAnalyser.current.fftSize = 1024;
+      speakAnalyser.current.connect(ctx.destination);
+    }
+    src.connect(speakAnalyser.current);
     src.onended = () => {
       if (source.current !== src) return; // stopped on purpose, not finished
       source.current = null;
@@ -393,6 +420,12 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
 
   useEffect(() => releaseAudio, [releaseAudio]);
 
+  // Keep the live transcript scrolled to its newest words.
+  useEffect(() => {
+    const box = transcriptBox.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [recorder.finalText, recorder.interimText]);
+
   const speaker =
     phase === "speaking"
       ? "Interviewer is speaking"
@@ -430,156 +463,205 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     );
   }
 
+  // The question appears as the interviewer starts saying it (captions), not before.
+  const revealed = !!question && !["loading", "fetchingAudio", "thinking"].includes(phase);
+  const silenceLeft = Math.max(0, Math.ceil((SILENCE_END_MS - recorder.silenceMs) / 1000));
+
   return (
-    <div className="mt-6 flex flex-col gap-6">
-      <div className="flex min-h-8 items-center gap-3">
-        {speaker && (
-          <div className="flex items-center gap-3" aria-live="polite">
-            <span className={`h-3 w-3 rounded-full ${dot}`} />
-            <span className="font-medium">{speaker}</span>
-          </div>
-        )}
-        <button
-          onClick={endInterview}
-          disabled={phase === "ending"}
-          className="ml-auto rounded-md border border-red-400 px-4 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-500 dark:text-red-300 dark:hover:bg-red-950"
-        >
-          {phase === "ending" ? "Ending…" : "End interview"}
-        </button>
-      </div>
+    <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <KeyboardDone active={phase === "recording"} onDone={finish} />
 
-      <section className="rounded-lg border p-6">
-        {question ? (
-          <>
-            <p className="text-sm text-zinc-500 dark:text-zinc-300">
-              Question {question.questionNumber} of {question.total}
-              {question.followUp > 0 && ` · Follow-up ${question.followUp}`}
-            </p>
-            <p className="mt-2 text-xl text-zinc-900 dark:text-zinc-50">{question.questionText}</p>
-          </>
-        ) : (
-          phase === "loading" && (
-            <p className="text-zinc-500 dark:text-zinc-300">The interviewer is preparing the question…</p>
-          )
-        )}
-      </section>
-
-      {phase === "blocked" && (
-        <div>
-          <p className="text-zinc-700 dark:text-zinc-200">Your browser held back the sound. Click to hear the question.</p>
-          <button onClick={play} className="mt-2 rounded-md bg-black px-5 py-2 text-white dark:bg-white dark:text-black">
-            Play question
-          </button>
+      {/* The call: two tiles and a control bar. */}
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <InterviewerTile
+            analyser={speakAnalyser}
+            speaking={phase === "speaking"}
+            thinking={phase === "thinking" || phase === "loading" || phase === "fetchingAudio"}
+            caption={phase === "speaking" && question ? question.questionText : null}
+          />
+          <SelfTile level={recorder.level} recording={phase === "recording"} />
         </div>
-      )}
 
-      {phase === "recording" && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border px-4 py-3">
+          <span className="flex min-w-40 items-center gap-2 text-sm" aria-live="polite">
+            <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
+            {speaker || "\u00a0"}
+          </span>
+          {phase === "recording" && (
             <span
-              className={`font-mono text-lg tabular-nums ${warn ? "text-amber-700 dark:text-amber-300" : "text-zinc-800 dark:text-zinc-100"}`}
+              className={`font-mono text-lg tabular-nums ${warn ? "text-amber-700 dark:text-amber-300" : ""}`}
               aria-label="Time used"
             >
               {clock(recorder.elapsedMs)} / {clock(LIMIT_MS)}
             </span>
-            <button
-              onClick={finish}
-              className="rounded-md bg-black px-6 py-2 font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-            >
-              Done answering
-            </button>
-            <button
-              onClick={() => setShowTranscript((s) => !s)}
-              className="rounded-md border px-4 py-2 text-zinc-800 dark:text-zinc-100"
-            >
-              {showTranscript ? "Hide transcript" : "Show transcript"}
+          )}
+          <button
+            onClick={finish}
+            disabled={phase !== "recording"}
+            title="Shortcut: Space"
+            className="rounded-full bg-green-600 px-6 py-2.5 font-semibold text-white shadow hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+          >
+            Done answering <span className="ml-1 hidden text-xs font-normal opacity-80 sm:inline">(Space)</span>
+          </button>
+          <button
+            onClick={endInterview}
+            disabled={phase === "ending"}
+            className="rounded-full bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-red-700 disabled:opacity-50"
+          >
+            {phase === "ending" ? "Ending…" : "End interview"}
+          </button>
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+            <input type="checkbox" checked={autoFinish} onChange={toggleAutoFinish} />
+            Hands-free: finish after 20 s of silence
+          </label>
+        </div>
+
+        {phase === "recording" && autoFinish && recorder.silenceMs >= SILENCE_HINT_MS && (
+          <p role="status" className="rounded-md border border-sky-300 bg-sky-50 p-3 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200">
+            Still there? Your answer finishes in {silenceLeft} s unless you keep talking. Take your time, or press Space.
+          </p>
+        )}
+        {phase === "recording" && warn && (
+          <p
+            role="alert"
+            className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+          >
+            30 seconds left. Wrap up your answer. It will be saved automatically at 3:00.
+          </p>
+        )}
+
+        {phase === "blocked" && (
+          <div className="rounded-md border p-4">
+            <p className="text-zinc-700 dark:text-zinc-200">Your browser held back the sound. Click to hear the question.</p>
+            <button onClick={play} className="mt-2 rounded-md bg-black px-5 py-2 text-white dark:bg-white dark:text-black">
+              Play question
             </button>
           </div>
-          {warn && (
-            <p
-              role="alert"
-              className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
-            >
-              30 seconds left. Wrap up your answer. It will be saved automatically at 3:00.
-            </p>
+        )}
+        {phase === "uploading" && <p className="text-center text-zinc-700 dark:text-zinc-200">Saving your answer…</p>}
+        {phase === "ending" && <p className="text-center text-zinc-700 dark:text-zinc-200">Ending the interview…</p>}
+
+        {phase === "repeat" && (
+          <div
+            role="alert"
+            className="rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+          >
+            <p>We couldn&apos;t hear an answer. Please answer again. The question will play once more first.</p>
+            <button onClick={() => question && ask(question)} className="mt-2 rounded-md border border-amber-500 px-4 py-1">
+              Answer again
+            </button>
+          </div>
+        )}
+
+        {phase === "interviewFailed" && (
+          <div
+            role="alert"
+            className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
+          >
+            <p className="font-semibold">The interview could not continue.</p>
+            <p className="mt-1">{error}</p>
+            <Link href="/history" className="mt-2 inline-block underline">
+              Go to History
+            </Link>
+          </div>
+        )}
+
+        {(phase === "failed" || phase === "micError") && (
+          <div
+            role="alert"
+            className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
+          >
+            <p>{error}</p>
+            <button onClick={() => retry.current()} className="mt-2 rounded-md border border-red-400 px-4 py-1">
+              Try again
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Side panel: the question and the transcript. */}
+      <aside className="flex flex-col gap-4">
+        <section className="rounded-2xl border p-4">
+          <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-300">
+            {question
+              ? `Question ${question.questionNumber} of ${question.total}${question.followUp > 0 ? ` · Follow-up ${question.followUp}` : ""}`
+              : "Question"}
+          </p>
+          {question && (
+            <div className="mt-2 flex gap-1" aria-hidden>
+              {Array.from({ length: question.total }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 flex-1 rounded-full ${i < question.questionNumber ? "bg-sky-500" : "bg-zinc-200 dark:bg-zinc-700"}`}
+                />
+              ))}
+            </div>
           )}
-          {showTranscript && (
-            <section className="rounded-lg border p-4" aria-label="Live transcript">
-              <p className="text-sm text-zinc-500 dark:text-zinc-300">Live transcript (on screen only)</p>
-              {recorder.liveUnavailable ? (
-                <p className="mt-2 text-zinc-700 dark:text-zinc-200">
+          <p className="mt-3 text-lg leading-snug text-zinc-900 dark:text-zinc-50">
+            {revealed
+              ? question!.questionText
+              : phase === "thinking"
+                ? "The interviewer is thinking…"
+                : "The interviewer is getting ready…"}
+          </p>
+        </section>
+
+        {phase === "recording" && (
+          <section className="flex min-h-0 flex-col rounded-2xl border p-4" aria-label="Live transcript">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-300">Live transcript</p>
+              <button onClick={() => setShowTranscript((v) => !v)} className="text-xs underline">
+                {showTranscript ? "Hide" : "Show"}
+              </button>
+            </div>
+            {showTranscript &&
+              (recorder.liveUnavailable ? (
+                <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-200">
                   The live transcript is not available in this browser right now. Your answer is still being recorded.
                 </p>
               ) : (
-                <p className="mt-2 min-h-12 whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">
-                  {recorder.finalText}{" "}
-                  <span className="text-zinc-500 dark:text-zinc-300">{recorder.interimText}</span>
-                  {!recorder.finalText && !recorder.interimText && (
-                    <span className="text-zinc-500 dark:text-zinc-300">Start speaking…</span>
-                  )}
-                </p>
-              )}
-            </section>
-          )}
-        </div>
-      )}
+                <div ref={transcriptBox} className="mt-2 max-h-72 overflow-y-auto pr-1">
+                  <p className="text-sm whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">
+                    {recorder.finalText}{" "}
+                    <span className="text-zinc-500 dark:text-zinc-300">{recorder.interimText}</span>
+                    {!recorder.finalText && !recorder.interimText && (
+                      <span className="text-zinc-500 dark:text-zinc-300">Start speaking…</span>
+                    )}
+                  </p>
+                </div>
+              ))}
+            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-300">On screen only. The saved transcript is made from your recording.</p>
+          </section>
+        )}
 
-      {phase === "uploading" && <p className="text-zinc-700 dark:text-zinc-200">Saving your answer…</p>}
-      {phase === "ending" && <p className="text-zinc-700 dark:text-zinc-200">Ending the interview…</p>}
-
-      {phase === "thinking" && (
-        <div className="flex flex-col gap-3">
-          <p className="font-medium text-green-700 dark:text-green-300" role="status">
-            Answer saved ✓
-          </p>
-          {savedTranscript && (
-            <section className="rounded-lg border p-4" aria-label="Your saved answer">
-              <p className="text-sm text-zinc-500 dark:text-zinc-300">Your answer, as saved</p>
-              <p className="mt-2 whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">{savedTranscript}</p>
-            </section>
-          )}
-        </div>
-      )}
-
-      {phase === "repeat" && (
-        <div
-          role="alert"
-          className="rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
-        >
-          <p>We couldn&apos;t hear an answer. Please answer again. The question will play once more first.</p>
-          <button
-            onClick={() => question && ask(question)}
-            className="mt-2 rounded-md border border-amber-500 px-4 py-1"
-          >
-            Answer again
-          </button>
-        </div>
-      )}
-
-      {phase === "interviewFailed" && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
-        >
-          <p className="font-semibold">The interview could not continue.</p>
-          <p className="mt-1">{error}</p>
-          <Link href="/history" className="mt-2 inline-block underline">
-            Go to History
-          </Link>
-        </div>
-      )}
-
-      {(phase === "failed" || phase === "micError") && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
-        >
-          <p>{error}</p>
-          <button onClick={() => retry.current()} className="mt-2 rounded-md border border-red-400 px-4 py-1">
-            Try again
-          </button>
-        </div>
-      )}
+        {phase === "thinking" && savedTranscript && (
+          <section className="rounded-2xl border p-4" aria-label="Your saved answer">
+            <p className="text-xs font-medium tracking-wide text-green-700 uppercase dark:text-green-300" role="status">
+              Answer saved ✓
+            </p>
+            <div className="mt-2 max-h-72 overflow-y-auto">
+              <p className="text-sm whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">{savedTranscript}</p>
+            </div>
+          </section>
+        )}
+      </aside>
     </div>
   );
+}
+
+// Space = Done answering while recording (not while typing in a field).
+function KeyboardDone({ active, onDone }: { active: boolean; onDone: () => void }) {
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.code !== "Space" || e.repeat || t?.closest("input, textarea, select")) return;
+      e.preventDefault();
+      onDone();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, onDone]);
+  return null;
 }
