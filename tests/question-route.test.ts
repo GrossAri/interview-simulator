@@ -88,11 +88,11 @@ describe("who may ask", () => {
 });
 
 describe("the current turn", () => {
-  it("makes the first question with interviewer.v1 and saves it as turn 1", async () => {
+  it("makes the first question with interviewer.v2 and saves it as turn 1", async () => {
     vi.mocked(generateText).mockResolvedValue({ text: "Hello. Tell me about a time...", logId: "log-1" });
     const { status, body } = await post();
     expect(status).toBe(200);
-    expect(lastCall()).toMatchObject({ step: "question", promptVersion: "interviewer.v1" });
+    expect(lastCall()).toMatchObject({ step: "question", promptVersion: "interviewer.v2" });
     expect(lastCall().input).toContain("Software intern");
     expect(body).toMatchObject({ done: false, position: 1, kind: "question", questionNumber: 1, followUp: 0, total: 3 });
     expect(fake.db.turns).toHaveLength(1);
@@ -115,7 +115,7 @@ describe("follow-ups (I3, check 4)", () => {
     model("follow_up");
     const { body } = await post();
     const call = lastCall();
-    expect(call.promptVersion).toBe("interviewer-next.v1");
+    expect(call.promptVersion).toBe("interviewer-next.v2");
     expect(call.step).toBe("follow_up");
     expect(call.input).toContain("Priya");
     expect(call.input).toContain("30 percent");

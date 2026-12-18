@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { startInterview } from "./actions";
+import JobDescriptionField from "./JobDescriptionField";
 
 // Supported: current Chrome, Edge and Safari on a laptop or desktop (Failure cases).
 // Unsupported when on a phone or tablet, on Firefox, or when a feature the interview needs is missing.
@@ -47,6 +48,7 @@ export default function SetupForm({ capReached }: { capReached: string | null })
   const [level, setLevel] = useState(0);
   const cleanup = useRef<() => void>(() => {});
   const [result, formAction, pending] = useActionState(startInterview, null);
+  const roleRef = useRef<HTMLInputElement>(null);
 
   // Release the microphone when leaving the page.
   useEffect(() => () => cleanup.current(), []);
@@ -135,12 +137,20 @@ export default function SetupForm({ capReached }: { capReached: string | null })
           Target role <span className="font-normal text-zinc-500 dark:text-zinc-300">(optional)</span>
         </span>
         <input
+          ref={roleRef}
           name="target_role"
           maxLength={100}
           placeholder="For example: Software intern"
           className="rounded-md border px-3 py-2"
         />
       </label>
+
+      <JobDescriptionField
+        onTitle={(title) => {
+          // Fill the role from the job description only when the user left it empty.
+          if (roleRef.current && !roleRef.current.value.trim()) roleRef.current.value = title;
+        }}
+      />
 
       <fieldset>
         <legend className="font-medium">Length</legend>

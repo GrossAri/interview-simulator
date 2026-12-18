@@ -24,7 +24,7 @@ const PRICES = {
   [TRANSCRIBE_MODEL]: { perMinute: 0.006 },
 } as const;
 
-type Step = "question" | "follow_up" | "transcription" | "speech" | "report";
+type Step = "question" | "follow_up" | "transcription" | "speech" | "report" | "job_check"; // job_check: migration 006
 
 type LogMeta = {
   step: Step;
@@ -104,7 +104,7 @@ export async function generateText(opts: {
   step: Step;
   promptVersion: string;
   input: string;
-  interviewId: string;
+  interviewId: string | null; // null: not tied to an interview (the Setup job-description check)
   turnId?: string | null;
   jsonSchema?: { name: string; schema: Record<string, unknown> };
   // The analyzer (F4) asks for a little reasoning and more time than the interviewer's quick turns.

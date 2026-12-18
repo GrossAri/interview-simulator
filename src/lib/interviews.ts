@@ -7,6 +7,7 @@ export type Interview = {
   target_role: string | null;
   length: "short" | "standard";
   status: "in_progress" | "completed" | "ended_early" | "failed";
+  job_description?: string | null; // extra; absent until migration 006 is run
 };
 
 // S3: Short = 3 questions, Standard = 5.
@@ -26,7 +27,7 @@ export async function getOwnInterview(ownerId: string, id: string): Promise<Inte
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("interviews")
-    .select("id, owner_id, target_role, length, status")
+    .select("*") // "*" so the optional job_description column (migration 006) is read when it exists
     .eq("id", id)
     .eq("owner_id", ownerId)
     .is("deleted_by_user_at", null)

@@ -9,12 +9,13 @@ import {
   type NextAction,
   type TurnSummary,
 } from "@/lib/interviews";
+import { jobContext } from "@/lib/jobDescription";
 import { failInterview } from "@/lib/lifecycle";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-const FIRST_PROMPT = "interviewer.v1"; // question 1
-const NEXT_PROMPT = "interviewer-next.v1"; // follow-ups and later main questions
+const FIRST_PROMPT = "interviewer.v2"; // question 1 (v2: spoken welcome, job description)
+const NEXT_PROMPT = "interviewer-next.v2"; // follow-ups and later main questions (v2: steers back, job description)
 
 const TURN_COLUMNS = "id, position, kind, question_text, transcript";
 
@@ -49,7 +50,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
         step: "question",
         promptVersion: FIRST_PROMPT,
         interviewId: id,
-        input: `Target role: ${interview.target_role ?? "none given"}\nThis is question 1 of ${total}.`,
+        input: `Target role: ${interview.target_role ?? "none given"}\nThis is question 1 of ${total}.${jobContext(interview.job_description)}`,
       });
       ({ text, logId } = q);
       action = "question";
@@ -153,7 +154,7 @@ function nextInput(interview: Interview, turns: TurnSummary[], total: number, al
   const thread = current ? turns.filter((t) => t.position >= current.position) : [];
   const earlier = mains.slice(0, -1);
   const lines = [
-    `Target role: ${interview.target_role ?? "none given"}`,
+    `Target role: ${interview.target_role ?? "none given"}${jobContext(interview.job_description)}`,
     `Main questions asked: ${mains.length} of ${total}.`,
     "",
     "Earlier main questions:",
