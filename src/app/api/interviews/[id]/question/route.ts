@@ -152,13 +152,19 @@ function nextInput(interview: Interview, turns: TurnSummary[], total: number, al
   const mains = turns.filter((t) => t.kind === "question");
   const current = mains.at(-1);
   const thread = current ? turns.filter((t) => t.position >= current.position) : [];
-  const earlier = mains.slice(0, -1);
+  // The whole conversation so far, so the interviewer remembers everything the candidate said (v2).
+  const earlierTurns = current ? turns.filter((t) => t.position < current.position) : [];
   const lines = [
     `Target role: ${interview.target_role ?? "none given"}${jobContext(interview.job_description)}`,
     `Main questions asked: ${mains.length} of ${total}.`,
     "",
-    "Earlier main questions:",
-    ...(earlier.length ? earlier.map((t, i) => `${i + 1}. ${t.question_text}`) : ["(none)"]),
+    "Earlier in this interview (full conversation):",
+    ...(earlierTurns.length
+      ? earlierTurns.flatMap((t) => [
+          `Interviewer (${t.kind === "question" ? "main question" : "follow-up"}): ${t.question_text}`,
+          `Candidate: ${t.transcript ?? "(no answer)"}`,
+        ])
+      : ["(nothing yet)"]),
     "",
     `Current thread (main question ${mains.length}):`,
   ];

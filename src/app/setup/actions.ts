@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { requireAccount } from "@/lib/auth";
 import { capStatus } from "@/lib/cap";
-import { cleanJobDescription, JD_MAX_LENGTH } from "@/lib/jobDescription";
+import { debugAllowed } from "@/lib/debug";
+import { checkJobDescription, cleanJobDescription } from "@/lib/jobDescription";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Only async functions may be exported from a "use server" file. SetupForm uses the same limit (maxLength).
@@ -26,14 +27,27 @@ export async function startInterview(
   const length = form.get("length");
   if (length !== "short" && length !== "standard") return { error: "Pick Short or Standard." };
 
-  const role = String(form.get("target_role") ?? "").trim();
+  let role = String(form.get("target_role") ?? "").trim();
   if (role.length > MAX_ROLE_LENGTH) {
     return { error: `Keep the target role under ${MAX_ROLE_LENGTH} characters.` };
   }
 
-  // Job description (extra): sent only after Setup's AI check accepted it.
+  // Job description (extra): checked once, here on Start (one AI call), so typing never runs up AI calls.
+  // Not a job description -> the interview does not start and the user is told why.
   const jd = cleanJobDescription(form.get("job_description"));
-  if (jd.length > JD_MAX_LENGTH) return { error: `Keep the job description under ${JD_MAX_LENGTH} characters.` };
+  if (jd) {
+    let check: Awaited<ReturnType<typeof checkJobDescription>>;
+    try {
+      check = await checkJobDescription(jd);
+    } catch (e) {
+      if (String(e).includes("ai_calls_step_check")) {
+        return { error: "Job descriptions need a database update first (migration 006). Clear the box to start without one." };
+      }
+      return { error: "The job description could not be checked just now (the AI service failed). Try again, or clear the box." };
+    }
+    if (!check.ok) return { error: `${check.reason} Fix it or clear the box to start without one.` };
+    if (!role) role = check.title;
+  }
 
   const { data, error } = await createAdminClient()
     .from("interviews")
@@ -45,5 +59,7 @@ export async function startInterview(
   }
   if (error || !data) return { error: `Could not start the interview: ${error?.message}` };
 
-  redirect(`/interview/${data.id}`);
+  // Debug interviews (staff, localhost): no microphone, typed answers.
+  const debug = form.get("debug") === "1" && debugAllowed(account);
+  redirect(`/interview/${data.id}${debug ? "?debug=1" : ""}`);
 }

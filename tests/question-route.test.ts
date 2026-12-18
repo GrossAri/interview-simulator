@@ -149,15 +149,19 @@ describe("follow-ups (I3, check 4)", () => {
     expect(lastCall().jsonSchema?.schema).toMatchObject({ properties: { action: { enum: ["question"] } } });
   });
 
-  it("the input has the earlier main questions but only the current thread's answers", async () => {
+  // v2: the interviewer sees the whole conversation, so it remembers everything the candidate said.
+  it("the input has the whole conversation: earlier questions and answers, then the current thread", async () => {
     withTurns("q", "f", "q");
     fake.db.turns[0].transcript = "OLD ANSWER";
     fake.db.turns[2].transcript = "NEW ANSWER";
     model("follow_up");
     await post();
-    expect(lastCall().input).toContain("question text 1");
-    expect(lastCall().input).toContain("NEW ANSWER");
-    expect(lastCall().input).not.toContain("OLD ANSWER");
+    const input = lastCall().input;
+    expect(input).toContain("question text 1");
+    expect(input).toContain("OLD ANSWER");
+    expect(input).toContain("NEW ANSWER");
+    expect(input.indexOf("OLD ANSWER")).toBeLessThan(input.indexOf("Current thread"));
+    expect(input.indexOf("NEW ANSWER")).toBeGreaterThan(input.indexOf("Current thread"));
   });
 });
 

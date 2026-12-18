@@ -40,7 +40,9 @@ const SPEECH_RMS = 0.02; // above this counts as voice
 const HEARD_MS = 500; // this much voice proves the mic works (S4)
 
 // capReached: null, or the reset time when today's limit is used up (A3).
-export default function SetupForm({ capReached }: { capReached: string | null }) {
+// debugAvailable: staff on localhost may start a debug interview (no microphone, typed answers).
+export default function SetupForm({ capReached, debugAvailable }: { capReached: string | null; debugAvailable: boolean }) {
+  const [debug, setDebug] = useState(false);
   // undefined on the server and during hydration; null = supported; string = why not.
   const problem = useSyncExternalStore<string | null | undefined>(noSubscribe, browserProblem, () => undefined);
 
@@ -115,7 +117,7 @@ export default function SetupForm({ capReached }: { capReached: string | null })
   }
 
   const supported = problem === null;
-  const canStart = supported && mic.state === "heard" && !pending && !capReached;
+  const canStart = supported && (mic.state === "heard" || debug) && !pending && !capReached;
 
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-6">
@@ -145,12 +147,7 @@ export default function SetupForm({ capReached }: { capReached: string | null })
         />
       </label>
 
-      <JobDescriptionField
-        onTitle={(title) => {
-          // Fill the role from the job description only when the user left it empty.
-          if (roleRef.current && !roleRef.current.value.trim()) roleRef.current.value = title;
-        }}
-      />
+      <JobDescriptionField />
 
       <fieldset>
         <legend className="font-medium">Length</legend>
@@ -220,6 +217,13 @@ export default function SetupForm({ capReached }: { capReached: string | null })
           </p>
         )}
       </fieldset>
+
+      {debugAvailable && (
+        <label className="flex items-center gap-2 rounded-md border border-dashed border-amber-500 p-3 text-sm text-amber-800 dark:text-amber-300">
+          <input type="checkbox" name="debug" value="1" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
+          Debug interview (staff, localhost only): no microphone, no voice, typed answers.
+        </label>
+      )}
 
       {result?.error && (
         <p role="alert" className="text-red-800 dark:text-red-300">

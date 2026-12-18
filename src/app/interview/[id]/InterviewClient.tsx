@@ -5,8 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { InterviewerTile, SelfTile } from "./CallTiles";
 import {
   LIMIT_MS,
-  SILENCE_END_MS,
-  SILENCE_HINT_MS,
   useAnswerRecorder,
   WARN_MS,
   type MicResult,
@@ -68,7 +66,13 @@ function clock(ms: number): string {
 // I4 timing of one turn change, in performance.now() ms. Logged to the console with response_ms.
 type Timing = { done: number; saved?: number; question?: number; speech?: number };
 
-export default function InterviewClient({ interviewId }: { interviewId: string }) {
+// debug: staff debug interview (localhost): no microphone and no voice; answers are typed (src/lib/debug.ts).
+export default function InterviewClient({ interviewId, debug = false }: { interviewId: string; debug?: boolean }) {
+  const [debugText, setDebugText] = useState("");
+  const debugTextRef = useRef("");
+  useEffect(() => {
+    debugTextRef.current = debugText;
+  }, [debugText]);
   const [question, setQuestion] = useState<Question | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -94,19 +98,9 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
 
   const speakAnalyser = useRef<AnalyserNode | null>(null); // the interviewer's voice, for the avatar ring
   const transcriptBox = useRef<HTMLDivElement>(null);
-  // Hands-free (extra): end the answer after 20 s of silence. Off by default (I2: only Done ends a turn).
-  const [autoFinish, setAutoFinish] = useState(false);
-  useEffect(() => {
-    if (localStorage.getItem("autoFinish") === "1") queueMicrotask(() => setAutoFinish(true));
-  }, []);
-  const toggleAutoFinish = () =>
-    setAutoFinish((on) => {
-      localStorage.setItem("autoFinish", on ? "0" : "1");
-      return !on;
-    });
 
   const finishRef = useRef<() => void>(() => {});
-  const recorder = useAnswerRecorder(() => finishRef.current(), { autoFinish });
+  const recorder = useAnswerRecorder(() => finishRef.current());
   const { prepareMic, start: startRecording, stop: stopRecording, release: releaseMic } = recorder;
 
   const fail = useCallback((message: string, again: () => void, p: Phase = "failed") => {
@@ -226,6 +220,13 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
   const ask = useCallback(
     async (q: Question) => {
       setError(null);
+      if (debug) {
+        // Debug: no voice, no microphone. The question is on screen; type the answer.
+        finishing.current = false;
+        setDebugText("");
+        setPhase("recording");
+        return;
+      }
       const mic = await prepareMic();
       if (ended.current) return;
       if (mic !== "ok") {
@@ -254,7 +255,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       if (timing.current) timing.current.speech = performance.now();
       await play();
     },
-    [fail, failFrom, getAudioCtx, play, prepareMic],
+    [debug, fail, failFrom, getAudioCtx, play, prepareMic],
   );
 
   // A new turn from the question route: show it and speak it, or show that the interview is over.
@@ -304,6 +305,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     setError(null);
     const ext = rec.blob.type.includes("mp4") ? "mp4" : "webm";
     const form = new FormData();
+    if (debug) form.append("debug_text", debugTextRef.current);
     form.append("audio", rec.blob, `answer.${ext}`);
     form.append("recording_ms", String(rec.recordingMs));
     if (rec.speechStartMs !== null) form.append("speech_start_ms", String(rec.speechStartMs));
@@ -335,7 +337,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     setSavedTranscript(body?.transcript ?? null);
     // ask on as soon as the answer is saved (I4), unless End interview was clicked meanwhile.
     if (!ended.current) await getQuestion("answer");
-  }, [fail, getQuestion]);
+  }, [debug, fail, getQuestion]);
 
   // Tracks the upload, so End interview can wait for an answer the user already finished.
   const upload = useCallback(async () => {
@@ -354,6 +356,15 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     finishing.current = true;
     timing.current = { done: performance.now() };
     audioCtx.current?.resume().catch(() => {}); // inside the click, so the next question may play (Safari)
+    if (debug) {
+      if (!debugTextRef.current.trim()) {
+        finishing.current = false;
+        return;
+      }
+      pending.current = { blob: new Blob([], { type: "audio/webm" }), recordingMs: 1, speechStartMs: null, voice: null };
+      await upload();
+      return;
+    }
     try {
       pending.current = await stopRecording();
     } catch (e) {
@@ -366,7 +377,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       return;
     }
     await upload();
-  }, [ask, fail, stopRecording, upload]);
+  }, [ask, debug, fail, stopRecording, upload]);
 
   useEffect(() => {
     finishRef.current = finish;
@@ -465,7 +476,6 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
 
   // The question appears as the interviewer starts saying it (captions), not before.
   const revealed = !!question && !["loading", "fetchingAudio", "thinking"].includes(phase);
-  const silenceLeft = Math.max(0, Math.ceil((SILENCE_END_MS - recorder.silenceMs) / 1000));
 
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -511,17 +521,8 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
           >
             {phase === "ending" ? "Ending…" : "End interview"}
           </button>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
-            <input type="checkbox" checked={autoFinish} onChange={toggleAutoFinish} />
-            Hands-free: finish after 20 s of silence
-          </label>
         </div>
 
-        {phase === "recording" && autoFinish && recorder.silenceMs >= SILENCE_HINT_MS && (
-          <p role="status" className="rounded-md border border-sky-300 bg-sky-50 p-3 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200">
-            Still there? Your answer finishes in {silenceLeft} s unless you keep talking. Take your time, or press Space.
-          </p>
-        )}
         {phase === "recording" && warn && (
           <p
             role="alert"
@@ -607,7 +608,23 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
           </p>
         </section>
 
-        {phase === "recording" && (
+        {phase === "recording" && debug && (
+          <section className="flex flex-col gap-2 rounded-2xl border border-dashed border-amber-500 p-4" aria-label="Debug answer">
+            <p className="text-xs font-medium tracking-wide text-amber-700 uppercase dark:text-amber-300">
+              Debug: type the answer
+            </p>
+            <textarea
+              value={debugText}
+              onChange={(e) => setDebugText(e.target.value)}
+              rows={6}
+              autoFocus
+              placeholder="Type what the candidate would say, then press Done answering."
+              className="rounded-md border px-3 py-2 text-sm"
+            />
+          </section>
+        )}
+
+        {phase === "recording" && !debug && (
           <section className="flex min-h-0 flex-col rounded-2xl border p-4" aria-label="Live transcript">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-300">Live transcript</p>

@@ -1,5 +1,6 @@
 import { requireAccount } from "@/lib/auth";
 import { capStatus, DAILY_CAP } from "@/lib/cap";
+import { debugAllowed } from "@/lib/debug";
 import { endStaleInterviews } from "@/lib/lifecycle";
 import SignedInShell from "../SignedInShell";
 import SetupForm from "./SetupForm";
@@ -25,7 +26,7 @@ export default async function Setup() {
           ? "Team and instructor accounts have no daily limit."
           : `You have ${cap.left} of ${DAILY_CAP} interviews left today.`}
       </p>
-      <SetupForm capReached={blocked} />
+      <SetupForm capReached={blocked} debugAvailable={debugAllowed(account)} />
     </SignedInShell>
   );
 }
