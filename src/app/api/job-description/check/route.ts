@@ -12,6 +12,13 @@ export async function POST(req: Request) {
     return Response.json(await checkJobDescription(text));
   } catch (e) {
     console.error("Job description check failed", e);
+    // Before migration 006 the AI call log does not accept the "job_check" step: say so instead of blaming the AI.
+    if (String(e).includes("ai_calls_step_check")) {
+      return Response.json(
+        { error: "Job descriptions need a database update first (migration 006). You can start without one." },
+        { status: 503 },
+      );
+    }
     return Response.json(
       { error: "The job description could not be checked just now (the AI service failed). Try again." },
       { status: 502 },
