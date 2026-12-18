@@ -70,7 +70,8 @@ export function InterviewerTile({
     );
   }
   return (
-    <div className={TILE}>
+    // Phones: the interviewer sits higher, above the subtitles.
+    <div className={`${TILE} max-lg:items-start max-lg:pt-[18%]`}>
       <div ref={ring} className="relative flex items-center justify-center" style={{ ["--level" as string]: 0 }}>
         {/* Voice rings: grow and fade with the interviewer's loudness. */}
         <span
@@ -97,7 +98,7 @@ export function InterviewerTile({
           {caption}
         </p>
       )}
-      <span className={NAME}>Interviewer{speaking ? " · speaking" : thinking ? " · thinking" : ""}</span>
+      <span className={`${NAME} max-lg:hidden`}>Interviewer{speaking ? " · speaking" : thinking ? " · thinking" : ""}</span>
     </div>
   );
 }

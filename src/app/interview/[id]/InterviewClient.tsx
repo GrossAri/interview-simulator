@@ -86,6 +86,7 @@ export default function InterviewClient({
   const [spokenWords, setSpokenWords] = useState(Number.POSITIVE_INFINITY); // words of the current question shown so far
   const wordTimer = useRef<number | null>(null);
   const chatBox = useRef<HTMLDivElement>(null);
+  const overlayBox = useRef<HTMLDivElement>(null); // phones: the conversation over the call
   const debugTextRef = useRef("");
   const [debugElapsed, setDebugElapsed] = useState(0); // debug interviews: the same answer clock, without a mic
   useEffect(() => {
@@ -549,8 +550,7 @@ export default function InterviewClient({
   // Keep the conversation scrolled to its newest line.
   const liveText = phase === "recording" && !debug ? `${recorder.finalText} ${recorder.interimText}`.trim() : "";
   useEffect(() => {
-    const box = chatBox.current;
-    if (box) box.scrollTop = box.scrollHeight;
+    for (const box of [chatBox.current, overlayBox.current]) if (box) box.scrollTop = box.scrollHeight;
   }, [messages.length, spokenWords, liveText, phase]);
 
   if (phase === "ended") {
@@ -581,6 +581,56 @@ export default function InterviewClient({
     return m.text.split(/\s+/).slice(0, spokenWords).join(" ");
   };
 
+  // The conversation, both speakers: in the side panel on wide screens, over the call on phones.
+  const conversation = (overlay: boolean) => (
+    <>
+      {messages.length === 0 && <Typing who="interviewer" overlay={overlay} />}
+      {messages.map((m) =>
+        hidePending(m) ? (
+          <Typing key={m.id} who="interviewer" overlay={overlay} />
+        ) : (
+          <Bubble key={m.id} who={m.who} text={shown(m)} overlay={overlay} />
+        ),
+      )}
+      {phase === "thinking" && <Typing who="interviewer" overlay={overlay} />}
+      {phase === "uploading" && (
+        <p className={`text-center text-xs ${overlay ? "text-white/70" : "text-fg/55"}`}>Saving your answer…</p>
+      )}
+      {phase === "recording" && !debug && (
+        <Bubble
+          who="you"
+          live
+          overlay={overlay}
+          text={
+            recorder.liveUnavailable
+              ? "(Live transcript not available in this browser. Your answer is still being recorded.)"
+              : liveText || "Listening…"
+          }
+        />
+      )}
+    </>
+  );
+  const progress = question && (
+    <div className="flex gap-1" aria-hidden>
+      {Array.from({ length: question.total }, (_, i) => (
+        <span key={i} className={`h-1.5 flex-1 rounded-full ${i < question.questionNumber ? "bg-success" : "bg-fg/10"}`} />
+      ))}
+    </div>
+  );
+  const debugBox = phase === "recording" && debug && (
+    <div className="border-t border-dashed border-accent/40 p-3">
+      <p className="mb-1.5 text-xs font-semibold tracking-wide text-accent uppercase">Debug: type the answer</p>
+      <textarea
+        value={debugText}
+        onChange={(e) => setDebugText(e.target.value)}
+        rows={4}
+        autoFocus
+        placeholder="Type what the candidate would say, then press Done answering."
+        className="field text-sm"
+      />
+    </div>
+  );
+
   return (
     <div className="mt-4 grid gap-5 lg:h-[calc(100vh-10rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(0,1fr)_24rem]">
       <KeyboardDone active={phase === "recording"} onDone={finish} />
@@ -588,7 +638,7 @@ export default function InterviewClient({
       {/* The call: two tiles and a control bar. */}
       <div className="flex min-h-0 flex-col gap-4">
         {/* Like a video call: the interviewer fills the stage, you are the small window in the corner. */}
-        <div className="relative min-h-80 flex-1">
+        <div className="relative h-[calc(100dvh-13rem)] min-h-[26rem] flex-1 lg:h-auto lg:min-h-80">
           <div className="absolute inset-0">
             <InterviewerTile
               analyser={speakAnalyser}
@@ -599,11 +649,24 @@ export default function InterviewClient({
             />
           </div>
           <div className="absolute top-3 right-3 w-24 sm:top-4 sm:right-4 sm:w-56 xl:w-72">
-            <div className="aspect-video">
+            <div className="aspect-[3/4] sm:aspect-video">
               <SelfTile level={recorder.level} recording={phase === "recording"} camera={!debug} />
             </div>
           </div>
+
+          {/* Phones: progress at the top, and the conversation as subtitles over the bottom of the call,
+              fading out at the top and bottom edges. Scroll it to read back. */}
+          {question && <div className="absolute top-3 left-3 w-24 lg:hidden">{progress}</div>}
+          <div
+            ref={overlayBox}
+            aria-live="polite"
+            aria-label="Conversation"
+            className="absolute inset-x-2 bottom-2 h-[46%] space-y-3 overflow-y-auto overscroll-contain px-1 pt-10 pb-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,black_18%,black_88%,transparent)] lg:hidden"
+          >
+            {conversation(true)}
+          </div>
         </div>
+        <div className="lg:hidden">{debugBox}</div>
 
         <div className="card flex flex-wrap items-center justify-center gap-3 px-4 py-3">
           <span className="flex min-w-44 items-center gap-2 text-sm text-fg/70" aria-live="polite">
@@ -668,7 +731,7 @@ export default function InterviewClient({
       </div>
 
       {/* Side panel: progress and the conversation, both speakers. */}
-      <aside className="card flex min-h-[28rem] flex-col overflow-hidden lg:min-h-0">
+      <aside className="card hidden min-h-0 flex-col overflow-hidden lg:flex">
         <div className="border-b border-fg/15 p-4">
           <div className="flex items-center justify-between">
             <p className="eyebrow">
@@ -681,55 +744,14 @@ export default function InterviewClient({
             </p>
             <p className="text-xs text-fg/55">Transcript</p>
           </div>
-          {question && (
-            <div className="mt-2.5 flex gap-1" aria-hidden>
-              {Array.from({ length: question.total }, (_, i) => (
-                <span
-                  key={i}
-                  className={`h-1.5 flex-1 rounded-full ${i < question.questionNumber ? "bg-success" : "bg-fg/10"}`}
-                />
-              ))}
-            </div>
-          )}
+          {question && <div className="mt-2.5">{progress}</div>}
         </div>
 
         <div ref={chatBox} className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite" aria-label="Conversation">
-          {messages.length === 0 && <Typing who="interviewer" />}
-          {messages.map((m) =>
-            hidePending(m) ? (
-              <Typing key={m.id} who="interviewer" />
-            ) : (
-              <Bubble key={m.id} who={m.who} text={shown(m)} />
-            ),
-          )}
-          {phase === "thinking" && <Typing who="interviewer" />}
-          {phase === "uploading" && <p className="text-center text-xs text-fg/55">Saving your answer…</p>}
-          {phase === "recording" && !debug && (
-            <Bubble
-              who="you"
-              live
-              text={
-                recorder.liveUnavailable
-                  ? "(Live transcript not available in this browser. Your answer is still being recorded.)"
-                  : liveText || "Listening…"
-              }
-            />
-          )}
+          {conversation(false)}
         </div>
 
-        {phase === "recording" && debug && (
-          <div className="border-t border-dashed border-accent/40 p-3">
-            <p className="mb-1.5 text-xs font-semibold tracking-wide text-accent uppercase">Debug: type the answer</p>
-            <textarea
-              value={debugText}
-              onChange={(e) => setDebugText(e.target.value)}
-              rows={4}
-              autoFocus
-              placeholder="Type what the candidate would say, then press Done answering."
-              className="field text-sm"
-            />
-          </div>
-        )}
+        {debugBox}
         {phase === "recording" && !debug && (
           <p className="border-t border-fg/15 px-4 py-2 text-[11px] text-fg/55">
             Live text is on screen only. The saved transcript is made from your recording.
@@ -740,8 +762,26 @@ export default function InterviewClient({
   );
 }
 
-function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text: string; live?: boolean }) {
+// overlay: subtitles over the call (phones): solid, high-contrast bubbles that read over the video.
+function Bubble({
+  who,
+  text,
+  live = false,
+  overlay = false,
+}: {
+  who: "interviewer" | "you";
+  text: string;
+  live?: boolean;
+  overlay?: boolean;
+}) {
   const mine = who === "you";
+  const tone = overlay
+    ? mine
+      ? `rounded-tr-sm bg-success text-on-fg shadow-lg ${live ? "opacity-80" : ""}`
+      : "rounded-tl-sm bg-white text-black shadow-lg"
+    : mine
+      ? `rounded-tr-sm bg-success/10 text-fg ${live ? "opacity-70" : ""}`
+      : "rounded-tl-sm bg-fg/[0.05] text-fg";
   return (
     <div className={`flex gap-2.5 ${mine ? "flex-row-reverse" : ""}`}>
       <span
@@ -752,11 +792,7 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
         {mine ? "You" : "AI"}
       </span>
       <div
-        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
-          mine
-            ? `rounded-tr-sm bg-success/10 text-fg ${live ? "opacity-70" : ""}`
-            : "rounded-tl-sm bg-fg/[0.05] text-fg"
-        }`}
+        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${tone}`}
       >
         {text}
       </div>
@@ -764,15 +800,18 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
   );
 }
 
-function Typing({ who }: { who: "interviewer" | "you" }) {
+function Typing({ who, overlay = false }: { who: "interviewer" | "you"; overlay?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-fg text-[11px] font-semibold text-white">
         {who === "you" ? "You" : "AI"}
       </span>
-      <span className="flex gap-1 rounded-2xl rounded-tl-sm bg-fg/[0.05] px-3.5 py-3" aria-label="typing">
+      <span
+        className={`flex gap-1 rounded-2xl rounded-tl-sm px-3.5 py-3 ${overlay ? "bg-white shadow-lg" : "bg-fg/[0.05]"}`}
+        aria-label="typing"
+      >
         {[0, 150, 300].map((d) => (
-          <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-fg/40" style={{ animationDelay: `${d}ms` }} />
+          <span key={d} className={`h-1.5 w-1.5 animate-bounce rounded-full ${overlay ? "bg-black/40" : "bg-fg/40"}`} style={{ animationDelay: `${d}ms` }} />
         ))}
       </span>
     </div>
