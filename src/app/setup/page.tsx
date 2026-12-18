@@ -20,12 +20,15 @@ export default async function Setup() {
 
   return (
     <SignedInShell>
-      <h1 className="text-2xl font-semibold">Set up your interview</h1>
-      <p className="mt-2 text-zinc-600 dark:text-zinc-300">
-        {cap.exempt
-          ? "Team and instructor accounts have no daily limit."
-          : `You have ${cap.left} of ${DAILY_CAP} interviews left today.`}
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">New interview</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">Set up your practice interview</h1>
+        </div>
+        <p className="pill border-white/10 bg-white/5 px-3 py-1 text-sm text-slate-300">
+          {cap.exempt ? "Staff account · no daily limit" : `${cap.left} of ${DAILY_CAP} interviews left today`}
+        </p>
+      </div>
       <SetupForm capReached={blocked} debugAvailable={debugAllowed(account)} />
     </SignedInShell>
   );

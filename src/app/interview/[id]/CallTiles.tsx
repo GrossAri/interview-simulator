@@ -43,7 +43,8 @@ function analyserLevel(analyser: AnalyserNode | null, buf: { current: Float32Arr
   return Math.sqrt(sum / buf.current.length) * 6;
 }
 
-const TILE = "relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-zinc-900 ring-1 ring-white/10";
+const TILE =
+  "relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-slate-800/80 to-slate-950 ring-1 ring-white/10 shadow-xl shadow-black/30";
 const NAME = "absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white";
 
 export function InterviewerTile({
@@ -60,7 +61,7 @@ export function InterviewerTile({
   const buf = useRef<Float32Array<ArrayBuffer> | null>(null);
   const ring = useRing(() => analyserLevel(analyser.current, buf), speaking);
   return (
-    <div className={`${TILE} bg-gradient-to-br from-zinc-800 to-zinc-950`}>
+    <div className={TILE}>
       <div ref={ring} className="relative flex items-center justify-center" style={{ ["--level" as string]: 0 }}>
         {/* Voice rings: grow and fade with the interviewer's loudness. */}
         <span
@@ -94,11 +95,12 @@ export function InterviewerTile({
 
 type Cam = "starting" | "on" | "off" | "unavailable";
 
-export function SelfTile({ level, recording }: { level: RefObject<number>; recording: boolean }) {
+// camera false (debug interviews): never ask for the camera.
+export function SelfTile({ level, recording, camera = true }: { level: RefObject<number>; recording: boolean; camera?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
-  const [cam, setCam] = useState<Cam>("starting");
-  const [wanted, setWanted] = useState(true);
+  const [cam, setCam] = useState<Cam>(camera ? "starting" : "off");
+  const [wanted, setWanted] = useState(camera);
   const ring = useRing(() => level.current * 8, recording);
 
   useEffect(() => {
@@ -143,8 +145,8 @@ export function SelfTile({ level, recording }: { level: RefObject<number>; recor
         className={`h-full w-full -scale-x-100 object-cover ${cam === "on" ? "" : "hidden"}`}
       />
       {cam !== "on" && (
-        <div className="flex flex-col items-center gap-2 text-zinc-300">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-zinc-700 text-2xl font-semibold text-white">
+        <div className="flex flex-col items-center gap-2 text-slate-300">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-500 text-2xl font-semibold text-white">
             You
           </div>
           <p className="px-4 text-center text-xs">

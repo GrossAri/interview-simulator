@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* One designed theme for every screen: a deep navy "studio" look. The app always renders in dark mode, so the
+   existing dark: classes apply everywhere (class strategy instead of the OS setting). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-ink: #0a0f1e;
+  --color-panel: #111830;
+  --color-accent: #6366f1;
+  --color-accent-2: #38bdf8;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
+  background: #0a0f1e;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: #e6e9f2;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  background:
+    radial-gradient(60rem 30rem at 15% -10%, rgb(99 102 241 / 0.22), transparent 60%),
+    radial-gradient(50rem 28rem at 95% 0%, rgb(56 189 248 / 0.14), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 110%, rgb(139 92 246 / 0.10), transparent 60%),
+    #0a0f1e;
+  background-attachment: fixed;
+}
+
+@layer components {
+  /* Surfaces */
+  .card {
+    @apply rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_8px_30px_rgb(0_0_0/0.25)] backdrop-blur-sm;
+  }
+  .card-pad {
+    @apply p-5 sm:p-6;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.14em] text-indigo-300/90 uppercase;
+  }
+  .muted {
+    @apply text-slate-400;
+  }
+  .gradient-text {
+    @apply bg-gradient-to-r from-indigo-300 via-sky-300 to-violet-300 bg-clip-text text-transparent;
+  }
+
+  /* Buttons */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition
+      focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply btn bg-gradient-to-r from-indigo-500 to-sky-500 text-white shadow-lg shadow-indigo-900/40 hover:brightness-110;
+  }
+  .btn-secondary {
+    @apply btn border border-white/15 bg-white/5 text-slate-100 hover:bg-white/10;
+  }
+  .btn-danger {
+    @apply btn bg-rose-600 text-white shadow-lg shadow-rose-950/40 hover:bg-rose-500;
+  }
+  .btn-success {
+    @apply btn bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 hover:bg-emerald-400;
+  }
+
+  /* Form fields */
+  .field {
+    @apply w-full rounded-xl border border-white/10 bg-slate-950/50 px-3.5 py-2.5 text-slate-100 placeholder:text-slate-500
+      focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20 focus:outline-none;
+  }
+
+  /* Status pill */
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+}
+
+/* Thin, dark scrollbars inside panels */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.35) transparent;
 }

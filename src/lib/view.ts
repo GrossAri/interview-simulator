@@ -147,8 +147,8 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export const STATUS_STYLE: Record<Status, string> = {
-  in_progress: "bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-700",
-  completed: "bg-green-50 dark:bg-green-950 text-green-800 dark:text-green-300 border-green-200 dark:border-green-700",
-  ended_early: "bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-700",
-  failed: "bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-300 border-red-200",
+  in_progress: "pill border-sky-400/30 bg-sky-400/10 text-sky-300",
+  completed: "pill border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
+  ended_early: "pill border-amber-400/30 bg-amber-400/10 text-amber-300",
+  failed: "pill border-rose-400/30 bg-rose-400/10 text-rose-300",
 };
