@@ -150,8 +150,8 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export const STATUS_STYLE: Record<Status, string> = {
-  in_progress: "pill border-navy/40 text-navy",
-  completed: "pill border-sage/50 text-sage",
-  ended_early: "pill border-amber text-amber",
-  failed: "pill border-[#f08a78]/50 text-[#f08a78]",
+  in_progress: "pill border-info/40 text-info",
+  completed: "pill border-success/50 text-success",
+  ended_early: "pill border-accent text-accent",
+  failed: "pill border-danger-fg/50 text-danger-fg",
 };

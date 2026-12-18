@@ -11,14 +11,14 @@ export default function DeleteButton({ id }: { id: string }) {
 
   if (!confirming) {
     return (
-      <button onClick={() => setConfirming(true)} className="rounded-lg px-3 py-2 text-sm text-ink/55 hover:bg-[#c2513f]/15 hover:text-[#f08a78]">
+      <button onClick={() => setConfirming(true)} className="rounded-lg px-3 py-2 text-sm text-fg/55 hover:bg-danger/15 hover:text-danger-fg">
         Delete
       </button>
     );
   }
   return (
     <span className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-ink/70">Remove from your History? The team keeps a copy.</span>
+      <span className="text-fg/70">Remove from your History? The team keeps a copy.</span>
       <button
         disabled={pending}
         onClick={() =>
@@ -34,7 +34,7 @@ export default function DeleteButton({ id }: { id: string }) {
       <button onClick={() => setConfirming(false)} className="btn-secondary px-3 py-1.5">
         Cancel
       </button>
-      {error && <span role="alert" className="text-[#f08a78] ">{error}</span>}
+      {error && <span role="alert" className="text-danger-fg ">{error}</span>}
     </span>
   );
 }

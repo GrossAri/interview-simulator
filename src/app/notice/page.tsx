@@ -33,10 +33,10 @@ export default async function Notice() {
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center p-6">
       <div className="card flex flex-col gap-6 p-8">
         <p className="eyebrow">One thing first</p>
-        <h1 className="-mt-4 text-2xl font-bold text-ink">
+        <h1 className="-mt-4 text-2xl font-bold text-fg">
           Recording notice
         </h1>
-        <ul className="list-disc space-y-2 pl-5 text-ink/70">
+        <ul className="list-disc space-y-2 pl-5 text-fg/70">
           <li>Your voice and transcript are recorded and saved.</li>
           <li>
             The team and the instructor can read and hear them to improve the
@@ -54,12 +54,12 @@ export default async function Notice() {
             </button>
           </form>
           <form action="/auth/signout" method="post">
-            <button className="text-sm text-ink/55 underline hover:text-ink">
+            <button className="text-sm text-fg/55 underline hover:text-fg">
               Sign out
             </button>
           </form>
         </div>
-        <p className="text-sm text-ink/55">Signed in as {account.email}</p>
+        <p className="text-sm text-fg/55">Signed in as {account.email}</p>
       </div>
     </main>
   );

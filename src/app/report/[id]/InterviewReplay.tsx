@@ -31,8 +31,8 @@ export default function InterviewReplay({ chapters }: { chapters: Chapter[] }) {
   return (
     <section id="replay" className="card mt-8 scroll-mt-24 p-6 sm:p-8" aria-label="Interview replay">
       <p className="eyebrow">Breakdown</p>
-      <h2 className="mt-1 text-2xl font-semibold text-ink">Replay the interview</h2>
-      <p className="mt-1 text-sm text-ink/55">
+      <h2 className="mt-1 text-2xl font-semibold text-fg">Replay the interview</h2>
+      <p className="mt-1 text-sm text-fg/55">
         Every question and answer in order. Words light up as they are said; fillers, pauses and rambling are marked.
       </p>
 
@@ -44,12 +44,12 @@ export default function InterviewReplay({ chapters }: { chapters: Chapter[] }) {
             onClick={() => go(i, true)}
             style={{ flexGrow: Math.max(c.clip.lengthMs ?? 0, 5_000) / total }}
             className={`relative min-w-6 basis-0 px-1.5 text-left font-mono text-[11px] transition-colors ${
-              i === at ? "bg-navy text-paper" : i < at ? "bg-navy/30 text-ink/80" : "bg-ink/10 text-ink/60 hover:bg-ink/15"
+              i === at ? "bg-info text-on-fg" : i < at ? "bg-info/30 text-fg/80" : "bg-fg/10 text-fg/60 hover:bg-fg/15"
             }`}
             title={c.question}
           >
             {c.number}
-            {c.flagged && <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber" />}
+            {c.flagged && <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-accent" />}
           </button>
         ))}
       </div>
@@ -61,17 +61,17 @@ export default function InterviewReplay({ chapters }: { chapters: Chapter[] }) {
               <button
                 onClick={() => go(i, false)}
                 className={`w-full rounded-sm px-3 py-2 text-left text-sm transition-colors ${
-                  i === at ? "bg-ink/10 text-ink" : "text-ink/60 hover:bg-ink/[0.05]"
+                  i === at ? "bg-fg/10 text-fg" : "text-fg/60 hover:bg-fg/[0.05]"
                 }`}
               >
-                <span className="font-mono text-[11px] text-ink/45 uppercase">
+                <span className="font-mono text-[11px] text-fg/45 uppercase">
                   {c.number} · {c.followUp ? "Follow-up" : "Question"}
                 </span>
                 <span className="mt-0.5 line-clamp-2 block">{c.question}</span>
                 {c.labels.length > 0 && (
                   <span className="mt-1 flex flex-wrap gap-1">
                     {c.labels.map((l) => (
-                      <span key={l} className="pill border-amber/50 text-amber">
+                      <span key={l} className="pill border-accent/50 text-accent">
                         {l}
                       </span>
                     ))}
@@ -84,10 +84,10 @@ export default function InterviewReplay({ chapters }: { chapters: Chapter[] }) {
 
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex gap-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-[11px] font-semibold text-paper">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-info text-[11px] font-semibold text-on-fg">
               AI
             </span>
-            <p className="rounded-sm bg-ink/[0.05] px-4 py-3 text-ink">{current.question}</p>
+            <p className="rounded-sm bg-fg/[0.05] px-4 py-3 text-fg">{current.question}</p>
           </div>
           <AnswerPlayer
             key={current.id}

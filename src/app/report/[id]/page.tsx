@@ -70,19 +70,19 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
             {STATUS_LABEL[interview.status]}
           </span>
           {interview.deleted_by_user_at && (
-            <span className="pill border-ink/25 bg-sheet text-ink/70">
+            <span className="pill border-fg/25 bg-surface text-fg/70">
               Deleted by user {formatDateET(interview.deleted_by_user_at)}
             </span>
           )}
         </div>
-        <p className="text-sm text-ink/55">
+        <p className="text-sm text-fg/55">
           Behavioral · {interview.target_role ?? "No target role"} ·{" "}
           {interview.length === "short" ? "Short" : "Standard"} (
           {QUESTION_COUNT[interview.length]} questions) ·{" "}
           {formatDateET(interview.started_at)}
         </p>
         {!isOwner && (
-          <p className="text-sm text-ink/55">
+          <p className="text-sm text-fg/55">
             Interviewee: <b>{interview.owner?.name ?? "–"}</b> (
             {interview.owner?.email ?? interview.owner_id})
           </p>
@@ -108,7 +108,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
               )}
             </p>
           ) : !answered.length ? (
-            <p className="card mt-6 p-4 text-ink/70">
+            <p className="card mt-6 p-4 text-fg/70">
               {interview.status === "failed"
                 ? "This interview failed before any answer was saved, so there is no report."
                 : "No answers were given in this interview, so there is nothing to report."}
@@ -118,19 +118,19 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
               <OverallScore notes={report.answer_notes} />
               <section
                 id="fixes"
-                className="card mt-6 scroll-mt-24 border-ink/25 p-6 sm:p-8"
+                className="card mt-6 scroll-mt-24 border-fg/25 p-6 sm:p-8"
               >
                 <p className="eyebrow">Start here</p>
-                <h2 className="mt-1 text-2xl font-bold text-ink">
+                <h2 className="mt-1 text-2xl font-bold text-fg">
                   Top 3 things to fix
                 </h2>
                 <ol className="mt-5 grid gap-4 md:grid-cols-3">
                   {report.top_fixes.map((f, i) => (
                     <li
                       key={i}
-                      className="flex flex-col gap-2 rounded-xl bg-paper p-4"
+                      className="flex flex-col gap-2 rounded-xl bg-canvas p-4"
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-sm font-bold text-[#fff]">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success text-sm font-bold text-white">
                         {i + 1}
                       </span>
                       <div>
@@ -138,12 +138,12 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
                           {f.title}{" "}
                           <a
                             href={`#answer-${f.answer}`}
-                            className="text-sm font-normal text-ink/55 underline"
+                            className="text-sm font-normal text-fg/55 underline"
                           >
                             Answer {f.answer}
                           </a>
                         </p>
-                        <p className="mt-1 text-ink/70">{f.detail}</p>
+                        <p className="mt-1 text-fg/70">{f.detail}</p>
                       </div>
                     </li>
                   ))}
@@ -157,7 +157,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
           )}
 
           {interview.status === "failed" && answered.length > 0 && (
-            <p className="mt-4 text-sm text-[#f08a78]">
+            <p className="mt-4 text-sm text-danger-fg">
               This interview failed partway through (an AI service error). The
               report covers the answers that were saved.
             </p>
@@ -183,7 +183,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
             answered.length > 0 && (
               // While the report is written (or if it failed), the answers stay reachable but out of the way.
               <details className="mt-8">
-                <summary className="cursor-pointer text-sm text-ink/55">
+                <summary className="cursor-pointer text-sm text-fg/55">
                   Show your answers while you wait
                 </summary>
                 <div className="mt-4 flex flex-col gap-6">
@@ -203,20 +203,20 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
           {yourQuestions && (
             <section id="your-questions" className="card mt-8 scroll-mt-24 p-6">
               <p className="eyebrow">Your questions</p>
-              <h2 className="mt-1 text-lg font-semibold text-ink">
+              <h2 className="mt-1 text-lg font-semibold text-fg">
                 {yourQuestions.question_text}
               </h2>
-              <p className="mt-3 text-ink">
-                <span className="font-semibold text-sage">You: </span>
+              <p className="mt-3 text-fg">
+                <span className="font-semibold text-success">You: </span>
                 {yourQuestions.transcript}
               </p>
               {yourQuestions.reply_text && (
-                <p className="mt-3 text-ink/80">
-                  <span className="font-semibold text-navy">Interviewer: </span>
+                <p className="mt-3 text-fg/80">
+                  <span className="font-semibold text-info">Interviewer: </span>
                   {yourQuestions.reply_text}
                 </p>
               )}
-              <p className="mt-3 text-xs text-ink/45">
+              <p className="mt-3 text-xs text-fg/45">
                 Not scored. Asking one or two thoughtful questions about the
                 role is a good habit.
               </p>
@@ -225,7 +225,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
 
           {report && (
             <section id="rating" className="card mt-8 scroll-mt-24 p-6">
-              <h2 className="text-lg font-semibold text-ink">
+              <h2 className="text-lg font-semibold text-fg">
                 Rate this report
               </h2>
               {isOwner ? (
@@ -233,7 +233,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
                   <RatingForm reportId={report.id} saved={rating} />
                 </div>
               ) : (
-                <p className="mt-2 text-ink/70">
+                <p className="mt-2 text-fg/70">
                   {rating ? (
                     <>
                       Rated <b>{rating.score} / 5</b>
@@ -284,14 +284,14 @@ function ReportNav({
   yourQuestionsShown: boolean;
 }) {
   const link =
-    "block rounded-sm px-2 py-1 text-sm text-ink/60 hover:bg-ink/[0.05] hover:text-ink";
+    "block rounded-sm px-2 py-1 text-sm text-fg/60 hover:bg-fg/[0.05] hover:text-fg";
   return (
     <nav
       aria-label="Report sections"
       className="sticky top-24 hidden self-start lg:block"
     >
       <p className="eyebrow px-2">On this page</p>
-      <ul className="mt-2 flex flex-col gap-0.5 border-l border-ink/15 pl-1">
+      <ul className="mt-2 flex flex-col gap-0.5 border-l border-fg/15 pl-1">
         {hasReport && (
           <>
             <li>
@@ -387,15 +387,15 @@ function OverallScore({ notes }: { notes: AnswerNote[] }) {
       className="card mt-8 flex scroll-mt-24 flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8"
     >
       <div className="flex items-baseline gap-1">
-        <span className="font-display text-7xl font-semibold text-amber">
+        <span className="font-display text-7xl font-semibold text-accent">
           {score.toFixed(1)}
         </span>
-        <span className="text-xl text-ink/45">/ 10</span>
+        <span className="text-xl text-fg/45">/ 10</span>
       </div>
       <div className="min-w-0">
         <p className="eyebrow">Overall</p>
-        <p className="mt-1 text-xl font-semibold text-ink">{verdict}</p>
-        <p className="mt-2 text-sm text-ink/60">
+        <p className="mt-1 text-xl font-semibold text-fg">{verdict}</p>
+        <p className="mt-2 text-sm text-fg/60">
           STAR parts covered {starHit} of {starTotal} · rambling in {rambling}{" "}
           of {notes.length} answers · too many fillers in {fillerFlags}. Each
           answer starts at 10 and loses points for what the report flags.
@@ -461,21 +461,21 @@ function AnswerCard({
       id={number ? `answer-${number}` : undefined}
       className="card scroll-mt-24 p-6"
     >
-      <p className="text-sm text-ink/55">
+      <p className="text-sm text-fg/55">
         {number ? `Answer ${number}` : "Not answered"} · {label}
       </p>
-      <p className="mt-1 text-lg font-semibold text-ink">
+      <p className="mt-1 text-lg font-semibold text-fg">
         {turn.question_text}
       </p>
 
       {note && (
         <div className="mt-4 flex flex-col gap-3">
-          <p className="text-ink">{note.note}</p>
-          <blockquote className="rounded-r-lg border-l-4 border-amber bg-amber/10 py-2 pl-4 text-ink italic">
+          <p className="text-fg">{note.note}</p>
+          <blockquote className="rounded-r-lg border-l-4 border-accent bg-accent/10 py-2 pl-4 text-fg italic">
             “{note.quote}”
           </blockquote>
           {note.strength && (
-            <p className="text-sm text-sage">
+            <p className="text-sm text-success">
               <b>Strength:</b> {note.strength}
             </p>
           )}
@@ -489,7 +489,7 @@ function AnswerCard({
       {turn.transcript && (
         <div className="mt-4 flex flex-col gap-3">
           {!turn.audioUrl && turn.audio_path && (
-            <p className="text-sm text-[#f08a78]">
+            <p className="text-sm text-danger-fg">
               The audio could not be loaded.
             </p>
           )}
@@ -513,11 +513,11 @@ function Tile({
 }) {
   return (
     <div
-      className={`rounded-xl border p-3.5 ${flag ? "border-amber/40 bg-amber/10" : "border-ink/15 bg-sheet"}`}
+      className={`rounded-xl border p-3.5 ${flag ? "border-accent/40 bg-accent/10" : "border-fg/15 bg-surface"}`}
     >
-      <p className="text-xs text-ink/55 uppercase">{label}</p>
-      <p className="mt-1 text-xl font-bold text-ink">{value}</p>
-      {flag && <p className="mt-1 text-xs font-medium text-amber">⚑ {flag}</p>}
+      <p className="text-xs text-fg/55 uppercase">{label}</p>
+      <p className="mt-1 text-xl font-bold text-fg">{value}</p>
+      {flag && <p className="mt-1 text-xs font-medium text-accent">⚑ {flag}</p>}
       {children}
     </div>
   );
@@ -544,7 +544,7 @@ function MeasureGrid({
             : null
         }
       >
-        {which && <p className="mt-1 text-xs text-ink/55">{which}</p>}
+        {which && <p className="mt-1 text-xs text-fg/55">{which}</p>}
       </Tile>
       <Tile
         label="Answer length"
@@ -563,7 +563,7 @@ function MeasureGrid({
         flag={rambling.flagged ? rambling.reason || "Rambling" : null}
       >
         {rambling.flagged && rambling.quote && (
-          <p className="mt-1 text-xs text-ink/55 italic">“{rambling.quote}”</p>
+          <p className="mt-1 text-xs text-fg/55 italic">“{rambling.quote}”</p>
         )}
       </Tile>
       <Tile
@@ -584,11 +584,11 @@ function Star({ star }: { star: AnswerNote["star"] }) {
   ] as const;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-ink/55">STAR structure:</span>
+      <span className="text-fg/55">STAR structure:</span>
       {parts.map(([name, ok]) => (
         <span
           key={name}
-          className={`pill ${ok ? "border-sage/30 bg-sage/10 text-sage" : "border-ink/15 text-ink/55 line-through"}`}
+          className={`pill ${ok ? "border-success/30 bg-success/10 text-success" : "border-fg/15 text-fg/55 line-through"}`}
         >
           {ok ? "✓" : "✗"} {name}
         </span>
@@ -602,8 +602,8 @@ function Voice({ v }: { v: VoiceSummary }) {
   const d = describeVoice(v);
   if (!d.pitch && !d.loudness) return null;
   return (
-    <p className={`text-sm ${d.monotone ? "text-amber" : "text-ink/55"}`}>
-      <span className="text-ink/55">Voice (extra):</span>{" "}
+    <p className={`text-sm ${d.monotone ? "text-accent" : "text-fg/55"}`}>
+      <span className="text-fg/55">Voice (extra):</span>{" "}
       {d.pitch && (
         <>
           {d.pitch} ({v.pitchVariationSt} semitones around {v.pitchMedianHz} Hz)
@@ -628,8 +628,8 @@ function Delivery({ d }: { d: Measures["delivery"] }) {
           ? "fast"
           : "steady";
   return (
-    <p className="text-sm text-ink/55">
-      <span className="text-ink/55">Delivery (extra):</span>{" "}
+    <p className="text-sm text-fg/55">
+      <span className="text-fg/55">Delivery (extra):</span>{" "}
       {d.wordsPerMinute != null && (
         <>
           pace {d.wordsPerMinute} words/min ({pace})
@@ -657,17 +657,17 @@ function AiCallLog({
   const total = calls.reduce((s, c) => s + Number(c.cost_usd ?? 0), 0);
   return (
     <section id="ai-calls" className="card mt-8 scroll-mt-24 p-6">
-      <h2 className="text-lg font-semibold text-ink">
+      <h2 className="text-lg font-semibold text-fg">
         AI call log (staff only)
       </h2>
-      <p className="mt-1 text-sm text-ink/55">
+      <p className="mt-1 text-sm text-fg/55">
         {calls.length} calls · ${total.toFixed(4)} total
         {report &&
           ` · report: ${report.prompt_version}, ${report.model} (${reportCount} report${reportCount === 1 ? "" : "s"} on file)`}
       </p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-ink/55">
+          <thead className="text-fg/55">
             <tr>
               <th className="py-1 pr-3">Time (ET)</th>
               <th className="pr-3">Step</th>
@@ -687,7 +687,7 @@ function AiCallLog({
                 <td className="pr-3">
                   {c.model}
                   {c.prompt_version && (
-                    <span className="text-ink/55"> · {c.prompt_version}</span>
+                    <span className="text-fg/55"> · {c.prompt_version}</span>
                   )}
                 </td>
                 <td className="pr-3 tabular-nums">{c.response_ms ?? "–"}</td>
@@ -698,15 +698,15 @@ function AiCallLog({
                 </td>
                 <td>
                   {c.error ? (
-                    <span className="text-[#f08a78]">Error: {c.error}</span>
+                    <span className="text-danger-fg">Error: {c.error}</span>
                   ) : (
-                    <span className="text-sage">OK</span>
+                    <span className="text-success">OK</span>
                   )}
                   <details>
-                    <summary className="cursor-pointer text-xs text-ink/55">
+                    <summary className="cursor-pointer text-xs text-fg/55">
                       input / output
                     </summary>
-                    <pre className="mt-1 max-h-64 max-w-xl overflow-auto rounded bg-paper p-2 text-xs whitespace-pre-wrap">
+                    <pre className="mt-1 max-h-64 max-w-xl overflow-auto rounded bg-canvas p-2 text-xs whitespace-pre-wrap">
                       {JSON.stringify(
                         { input: c.input, output: c.output },
                         null,

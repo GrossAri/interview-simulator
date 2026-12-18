@@ -44,8 +44,8 @@ function analyserLevel(analyser: AnalyserNode | null, buf: { current: Float32Arr
 }
 
 const TILE =
-  "relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-[#0d1117] ring-1 ring-white/5";
-const NAME = "absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-[#fff]";
+  "relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-stage ring-1 ring-white/5";
+const NAME = "absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white";
 
 export function InterviewerTile({
   analyser,
@@ -81,19 +81,19 @@ export function InterviewerTile({
           className="absolute h-32 w-32 rounded-full border-2 border-white/40 transition-transform duration-75 sm:h-44 sm:w-44"
           style={{ transform: "scale(calc(1 + var(--level) * 0.45))" }}
         />
-        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-navy text-3xl font-display font-medium text-paper sm:h-44 sm:w-44 sm:text-4xl">
+        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-info text-3xl font-display font-medium text-on-fg sm:h-44 sm:w-44 sm:text-4xl">
           AI
         </div>
       </div>
       {thinking && (
         <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-black/60 px-3 py-1.5" aria-hidden>
           {[0, 150, 300].map((d) => (
-            <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-sheet" style={{ animationDelay: `${d}ms` }} />
+            <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-surface" style={{ animationDelay: `${d}ms` }} />
           ))}
         </div>
       )}
       {caption && (
-        <p className="absolute inset-x-4 bottom-12 mx-auto max-w-xl rounded-lg bg-black/70 px-3 py-2 text-center text-sm text-[#fff] sm:text-base">
+        <p className="absolute inset-x-4 bottom-12 mx-auto max-w-xl rounded-lg bg-black/70 px-3 py-2 text-center text-sm text-white sm:text-base">
           {caption}
         </p>
       )}
@@ -143,7 +143,7 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
       className={TILE}
       style={{
         ["--level" as string]: 0,
-        boxShadow: recording ? "0 0 0 calc(2px + var(--level) * 6px) rgb(45 212 191 / 0.85)" : undefined,
+        boxShadow: recording ? "0 0 0 calc(2px + var(--level) * 6px) color-mix(in srgb, var(--success) 85%, transparent)" : undefined,
       }}
     >
       <video
@@ -154,8 +154,8 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
         className={`h-full w-full -scale-x-100 object-cover ${cam === "on" ? "" : "hidden"}`}
       />
       {cam !== "on" && (
-        <div className="flex flex-col items-center gap-1.5 text-ink/45">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sage text-xs sm:text-base font-semibold text-paper sm:h-14 sm:w-14">
+        <div className="flex flex-col items-center gap-1.5 text-fg/45">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-success text-xs sm:text-base font-semibold text-on-fg sm:h-14 sm:w-14">
             You
           </div>
           <p className="hidden px-3 text-center text-[11px] sm:block">
@@ -166,15 +166,15 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
         </div>
       )}
       {recording && (
-        <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded bg-red-600 px-1 py-0.5 text-[9px] sm:px-1.5 sm:text-[10px] font-semibold text-[#fff]">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-sheet" /> REC
+        <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded bg-danger px-1 py-0.5 text-[9px] sm:px-1.5 sm:text-[10px] font-semibold text-white">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-surface" /> REC
         </span>
       )}
       <span className={`${NAME} hidden sm:block`}>You</span>
       <button
         type="button"
         onClick={toggle}
-        className="absolute right-2 bottom-2 hidden rounded sm:block bg-black/60 px-1.5 py-0.5 text-[10px] text-[#fff] hover:bg-black/80"
+        className="absolute right-2 bottom-2 hidden rounded sm:block bg-black/60 px-1.5 py-0.5 text-[10px] text-white hover:bg-black/80"
         title="The camera is only shown to you. It is never recorded or uploaded."
       >
         {wanted ? "Camera off" : "Camera on"}

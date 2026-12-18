@@ -47,23 +47,23 @@ export default function ReportGenerator({ interviewId }: { interviewId: string }
   if (state === "working") {
     return (
       <div className="card card-pad" aria-live="polite">
-        <p className="text-ink">Writing your report…</p>
+        <p className="text-fg">Writing your report…</p>
         {/* A bar, not a clock: it eases toward the end over about a minute and finishes when the report arrives. */}
         <div
-          className="mt-4 h-1.5 overflow-hidden rounded-full bg-ink/10"
+          className="mt-4 h-1.5 overflow-hidden rounded-full bg-fg/10"
           role="progressbar"
           aria-label="Writing your report"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress(seconds))}
         >
-          <div className="h-full bg-amber transition-[width] duration-1000 ease-linear" style={{ width: `${progress(seconds)}%` }} />
+          <div className="h-full bg-accent transition-[width] duration-1000 ease-linear" style={{ width: `${progress(seconds)}%` }} />
         </div>
       </div>
     );
   }
   return (
-    <div role="alert" className="rounded-sm bg-[#c2513f]/15 p-4 text-[#f08a78] ">
+    <div role="alert" className="rounded-sm bg-danger/15 p-4 text-danger-fg ">
       <p className="font-semibold">The report could not be produced.</p>
       <p className="mt-1">{error}</p>
       <button onClick={run} className="btn-primary mt-3">

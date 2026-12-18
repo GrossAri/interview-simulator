@@ -1,25 +1,84 @@
 @import "tailwindcss";
 
-/* dark: classes only apply under a .dark class, which the app never sets: one light theme, whatever the OS uses. */
+/*
+  DESIGN LANGUAGE
+  ===============
+  Every colour in the app comes from the tokens below; components never use hex values. To re-theme the site,
+  change a palette block (or add one) and set NEXT_PUBLIC_THEME to its name. The guide at /design (staff only)
+  shows every token and component in the current theme.
+
+  Tokens (use as bg-*, text-*, border-*, ring-*, decoration-*, with /opacity as needed):
+    canvas    page background                surface   inputs and inner panels
+    raised    cards (set apart by tone, no outlines)
+    fg        text, primary buttons          on-fg     text on an fg background
+    accent    brand highlight: title rule, marker, warnings, the logo
+    info      labels, the interviewer, links in text
+    success   strengths, "completed", Done answering
+    danger    destructive buttons, REC       danger-fg error text on dark backgrounds
+    stage     the video-call stage (always dark, like a call)
+
+  Shape: sharp corners (2–4 px); only avatars and status dots are round.
+  Type:  font-display (Fraunces) for titles, font-sans (IBM Plex Sans) for text, font-mono (IBM Plex Mono) for
+         labels and stamps.
+  Components (utilities below): card, card-pad, page-title, eyebrow, marker, hatch, btn-primary, btn-secondary,
+         btn-success, btn-danger, field, pill.
+*/
+
+/* dark: classes only apply under a .dark class, which the app never sets: themes come from the palettes below. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* One dark theme (Avi, Dec 17: always dark): warm paper background, ink text and buttons, one teal accent, a serif for page titles.
-   The call stage on the interview screen is dark on purpose, like a video call. No gradients or glows. */
+/* Palette "dark" (the default; Avi, Dec 17). */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #161b22;
+  --surface: #1c222b;
+  --raised: #1e252f;
+  --fg: #f2efe8;
+  --on-fg: #161b22;
+  --accent: #e0a63a;
+  --info: #8fb3d6;
+  --success: #6fbf94;
+  --danger: #c2513f;
+  --danger-fg: #f08a78;
+  --stage: #0d1117;
+}
+
+/* Palette "light" (Avi's light palette): set NEXT_PUBLIC_THEME=light. */
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f7f5f0;
+  --surface: #fbfaf6;
+  --raised: #eeeae1;
+  --fg: #161b22;
+  --on-fg: #f7f5f0;
+  --accent: #d99b26;
+  --info: #2d5377;
+  --success: #2c664c;
+  --danger: #a63d2f;
+  --danger-fg: #a63d2f;
+  --stage: #0d1117;
+}
 
 @theme inline {
   --font-sans: var(--font-body);
   --font-mono: var(--font-code);
   --font-display: var(--font-title);
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-fg: var(--fg);
+  --color-on-fg: var(--on-fg);
+  --color-accent: var(--accent);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-stage: var(--stage);
 }
 
-/* Palette (Avi, Dec 17): paper, ink, and three accents. Sharp corners: only avatars and dots are round. */
 @theme {
-  --color-paper: #161b22;
-  --color-sheet: #1c222b;
-  --color-ink: #f2efe8;
-  --color-amber: #e0a63a;
-  --color-navy: #8fb3d6;
-  --color-sage: #6fbf94;
   --radius-sm: 2px;
   --radius-md: 2px;
   --radius-lg: 3px;
@@ -28,51 +87,63 @@
 }
 
 html {
-  color-scheme: dark;
-  background: #161b22;
+  background: var(--canvas);
 }
 
 body {
-  color: #f2efe8;
-  background: #161b22;
+  color: var(--fg);
+  background: var(--canvas);
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Shared styles, as Tailwind v4 utilities so they combine with other classes. */
-/* Surfaces are set apart by tone, not outlines. */
+/* Components, as Tailwind v4 utilities so they combine with other classes. */
 @utility card {
-  @apply rounded-sm bg-[#1e252f];
+  @apply rounded-sm bg-raised;
 }
 @utility card-pad {
   @apply p-5 sm:p-6;
 }
 @utility eyebrow {
-  @apply font-mono text-[11px] tracking-[0.12em] text-navy uppercase;
+  @apply font-mono text-[11px] tracking-[0.12em] text-info uppercase;
 }
 @utility page-title {
-  @apply relative pb-4 font-display text-[2.6rem] leading-[1.05] font-semibold tracking-tight [font-variation-settings:"SOFT"_50] text-ink after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-14 after:bg-amber sm:text-5xl;
+  @apply relative pb-4 font-display text-[2.6rem] leading-[1.05] font-semibold tracking-tight [font-variation-settings:"SOFT"_50] text-fg after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-14 after:bg-accent sm:text-5xl;
 }
 /* A highlighter stroke behind a word or two. */
 @utility marker {
-  @apply bg-[linear-gradient(transparent_58%,rgb(217_155_38/0.55)_58%,rgb(217_155_38/0.55)_92%,transparent_92%)] px-1;
+  background-image: linear-gradient(
+    transparent 58%,
+    color-mix(in srgb, var(--accent) 55%, transparent) 58%,
+    color-mix(in srgb, var(--accent) 55%, transparent) 92%,
+    transparent 92%
+  );
+  padding-inline: 0.25rem;
+}
+/* Diagonal hatching: silence and pauses on the answer timeline. */
+@utility hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--info) 35%, transparent) 4px 6px
+  );
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
 }
 @utility btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-ink text-paper hover:bg-navy;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-fg text-on-fg hover:bg-info;
 }
 @utility btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-ink/30 bg-transparent text-ink hover:border-ink hover:bg-sheet;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-fg/30 bg-transparent text-fg hover:border-fg hover:bg-surface;
 }
 @utility btn-danger {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-[#c2513f] text-[#fff] hover:bg-[#d4604d];
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-danger text-white hover:brightness-110;
 }
 @utility btn-success {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-sage text-paper hover:bg-[#85cda6];
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-success text-on-fg hover:brightness-110;
 }
 @utility field {
-  @apply w-full rounded-lg border border-ink/25 bg-sheet px-3.5 py-2.5 text-ink placeholder:text-ink/40 focus:border-ink focus:ring-2 focus:ring-amber/30 focus:outline-none;
+  @apply w-full rounded-lg border border-fg/25 bg-surface px-3.5 py-2.5 text-fg placeholder:text-fg/40 focus:border-fg focus:ring-2 focus:ring-accent/30 focus:outline-none;
 }
 @utility pill {
   @apply inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 font-mono text-[10.5px] tracking-wide whitespace-nowrap uppercase;
