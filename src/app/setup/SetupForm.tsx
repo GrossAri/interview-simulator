@@ -4,25 +4,23 @@ import { useActionState, useEffect, useRef, useState, useSyncExternalStore } fro
 import { startInterview } from "./actions";
 import JobDescriptionField from "./JobDescriptionField";
 
-// Supported: current Chrome, Edge and Safari on a laptop or desktop (Failure cases).
-// Unsupported when on a phone or tablet, on Firefox, or when a feature the interview needs is missing.
+// Unsupported only when a feature the interview cannot run without is missing (Failure cases). Phones,
+// tablets and Firefox work: they record (webm, mp4 or ogg) and the server transcribes. Live captions are a
+// nice-to-have: a browser without them gets a note, not a block (see liveCaptionsMissing).
 function browserProblem(): string | null {
-  const ua = navigator.userAgent;
-  const mobile =
-    /Android|iPhone|iPad|iPod|Mobi/i.test(ua) ||
-    // iPadOS reports itself as a Mac; a Mac has no touch screen.
-    (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (mobile) return "Phones and tablets are not supported.";
-  if (/Firefox|FxiOS/i.test(ua)) return "Firefox is not supported.";
   const w = window as unknown as Record<string, unknown>;
   const missing = [
     !navigator.mediaDevices?.getUserMedia && "microphone access",
     !w.MediaRecorder && "audio recording",
     !(w.AudioContext || w.webkitAudioContext) && "audio processing",
-    !(w.SpeechRecognition || w.webkitSpeechRecognition) && "live transcript",
   ].filter(Boolean);
   if (missing.length) return `This browser lacks ${missing.join(", ")}.`;
   return null;
+}
+
+function liveCaptionsMissing(): boolean {
+  const w = window as unknown as Record<string, unknown>;
+  return !(w.SpeechRecognition || w.webkitSpeechRecognition);
 }
 
 const noSubscribe = () => () => {};
@@ -45,6 +43,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
   const [debug, setDebug] = useState(false);
   // undefined on the server and during hydration; null = supported; string = why not.
   const problem = useSyncExternalStore<string | null | undefined>(noSubscribe, browserProblem, () => undefined);
+  const noCaptions = useSyncExternalStore(noSubscribe, liveCaptionsMissing, () => false);
 
   const [mic, setMic] = useState<Mic>({ state: "idle" });
   const [level, setLevel] = useState(0);
@@ -135,8 +134,15 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
           <div role="alert" className="card card-pad border-red-200 bg-[#c2513f]/15 text-[#f08a78]">
             <p className="font-semibold">This browser is not supported.</p>
             <p className="mt-1">{problem}</p>
-            <p className="mt-1">Use a current version of Chrome, Edge or Safari on a laptop or desktop computer.</p>
+            <p className="mt-1">Use a current version of Chrome, Safari, Edge or Firefox.</p>
           </div>
+        )}
+
+        {!problem && noCaptions && (
+          <p className="rounded-sm bg-navy/10 p-3 text-sm text-navy">
+            This browser can&apos;t show your words live while you speak. Everything still works: your answers are
+            recorded and transcribed for the report.
+          </p>
         )}
 
         <section className="card card-pad">

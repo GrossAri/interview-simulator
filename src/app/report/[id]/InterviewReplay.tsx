@@ -29,7 +29,7 @@ export default function InterviewReplay({ chapters }: { chapters: Chapter[] }) {
   };
 
   return (
-    <section className="card mt-8 p-6 sm:p-8" aria-label="Interview replay">
+    <section id="replay" className="card mt-8 scroll-mt-24 p-6 sm:p-8" aria-label="Interview replay">
       <p className="eyebrow">Breakdown</p>
       <h2 className="mt-1 text-2xl font-semibold text-ink">Replay the interview</h2>
       <p className="mt-1 text-sm text-ink/55">
@@ -55,7 +55,7 @@ export default function InterviewReplay({ chapters }: { chapters: Chapter[] }) {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[16rem_1fr]">
-        <ol className="flex max-h-[28rem] flex-col gap-1 overflow-y-auto pr-1">
+        <ol className="hidden max-h-[28rem] flex-col gap-1 overflow-y-auto pr-1 lg:flex">
           {chapters.map((c, i) => (
             <li key={c.id}>
               <button

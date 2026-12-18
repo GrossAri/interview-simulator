@@ -22,6 +22,10 @@ type Question = {
 };
 type QuestionReply = ({ done: false } & Question) | { done: true; status: string };
 // One line of the on-screen conversation: what the interviewer said, and the user's saved answers.
+// What the interviewer says when the questions run out (public/closing.mp3 is this line in the same voice).
+const CLOSING =
+  "Thank you, that's all the questions I have for you today. I appreciated you walking me through your experiences. Your feedback report is being written now, and it will be ready in about a minute. Good luck.";
+
 export type Message = { id: string; who: "interviewer" | "you"; text: string };
 
 // The spoken question starts with no silence, and the first ~0.5 s was lost while the sound output woke up.
@@ -293,6 +297,8 @@ export default function InterviewClient({
         releaseAudio();
         setEndedStatus(reply.status);
         setPhase("ended");
+        // The interviewer closes the interview out loud (a fixed line, recorded once in the same voice).
+        if (reply.status === "completed" && !debug) new Audio("/closing.mp3").play().catch(() => {});
         return;
       }
       stopPlayback();
@@ -514,10 +520,15 @@ export default function InterviewClient({
   if (phase === "ended") {
     return (
       <section className="card mx-auto mt-10 max-w-xl p-8 text-center" role="status">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-2xl text-sage">✓</div>
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-sage/15 text-2xl text-sage">✓</div>
         <h2 className="mt-4 text-2xl font-bold text-ink">
           {endedStatus === "completed" ? "Interview complete" : "Interview ended early"}
         </h2>
+        {endedStatus === "completed" && (
+          <p className="mx-auto mt-4 max-w-md rounded-sm bg-ink/[0.05] px-4 py-3 text-left text-ink/80 italic">
+            “{CLOSING}”
+          </p>
+        )}
         <p className="mt-2 text-ink/70">
           Your answers are saved. Your feedback report is being written now; it usually takes under a minute.
         </p>
@@ -550,7 +561,7 @@ export default function InterviewClient({
               caption={null}
             />
           </div>
-          <div className="absolute top-4 right-4 w-40 sm:w-56 xl:w-72">
+          <div className="absolute top-3 right-3 w-24 sm:top-4 sm:right-4 sm:w-56 xl:w-72">
             <div className="aspect-video">
               <SelfTile level={recorder.level} recording={phase === "recording"} camera={!debug} />
             </div>
@@ -563,7 +574,7 @@ export default function InterviewClient({
             {speaker || "\u00a0"}
           </span>
           <button onClick={finish} disabled={phase !== "recording"} title="Shortcut: Space" className="btn-success px-6 py-3">
-            Done answering <kbd className="rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal">Space</kbd>
+            Done answering <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal sm:inline">Space</kbd>
           </button>
           <button onClick={endInterview} disabled={phase === "ending"} className="btn-danger py-3">
             {phase === "ending" ? "Ending…" : "End interview"}

@@ -15,7 +15,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const FIRST_PROMPT = "interviewer.v2"; // question 1 (v2: spoken welcome, job description)
-const NEXT_PROMPT = "interviewer-next.v2"; // follow-ups and later main questions (v2: steers back, job description)
+const NEXT_PROMPT = "interviewer-next.v3"; // follow-ups and later main questions (v3: each new question bridges from the last answer)
 
 const TURN_COLUMNS = "id, position, kind, question_text, transcript";
 
