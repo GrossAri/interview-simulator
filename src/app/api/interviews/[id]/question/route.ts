@@ -9,11 +9,13 @@ import {
   type NextAction,
   type TurnSummary,
 } from "@/lib/interviews";
+import { jobContext } from "@/lib/jobDescription";
+import { failInterview } from "@/lib/lifecycle";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-const FIRST_PROMPT = "interviewer.v1"; // question 1
-const NEXT_PROMPT = "interviewer-next.v1"; // follow-ups and later main questions
+const FIRST_PROMPT = "interviewer.v2"; // question 1 (v2: spoken welcome, job description)
+const NEXT_PROMPT = "interviewer-next.v2"; // follow-ups and later main questions (v2: steers back, job description)
 
 const TURN_COLUMNS = "id, position, kind, question_text, transcript";
 
@@ -48,7 +50,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
         step: "question",
         promptVersion: FIRST_PROMPT,
         interviewId: id,
-        input: `Target role: ${interview.target_role ?? "none given"}\nThis is question 1 of ${total}.`,
+        input: `Target role: ${interview.target_role ?? "none given"}\nThis is question 1 of ${total}.${jobContext(interview.job_description)}`,
       });
       ({ text, logId } = q);
       action = "question";
@@ -76,10 +78,8 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/interviews/[id
     }
   } catch (e) {
     console.error("Next question failed", e);
-    return Response.json(
-      { error: "The interviewer could not come up with the next question just now (the AI service failed)." },
-      { status: 502 },
-    );
+    // The AI helper already retried once; a model answer that is not a valid turn counts as a failure too.
+    return failInterview(id, "The interviewer could not come up with the next question");
   }
 
   if (action === "end") return complete(id);
@@ -152,13 +152,19 @@ function nextInput(interview: Interview, turns: TurnSummary[], total: number, al
   const mains = turns.filter((t) => t.kind === "question");
   const current = mains.at(-1);
   const thread = current ? turns.filter((t) => t.position >= current.position) : [];
-  const earlier = mains.slice(0, -1);
+  // The whole conversation so far, so the interviewer remembers everything the candidate said (v2).
+  const earlierTurns = current ? turns.filter((t) => t.position < current.position) : [];
   const lines = [
-    `Target role: ${interview.target_role ?? "none given"}`,
+    `Target role: ${interview.target_role ?? "none given"}${jobContext(interview.job_description)}`,
     `Main questions asked: ${mains.length} of ${total}.`,
     "",
-    "Earlier main questions:",
-    ...(earlier.length ? earlier.map((t, i) => `${i + 1}. ${t.question_text}`) : ["(none)"]),
+    "Earlier in this interview (full conversation):",
+    ...(earlierTurns.length
+      ? earlierTurns.flatMap((t) => [
+          `Interviewer (${t.kind === "question" ? "main question" : "follow-up"}): ${t.question_text}`,
+          `Candidate: ${t.transcript ?? "(no answer)"}`,
+        ])
+      : ["(nothing yet)"]),
     "",
     `Current thread (main question ${mains.length}):`,
   ];

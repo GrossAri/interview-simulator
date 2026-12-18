@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { detectPitch, summarizeVoice, type VoiceSummary } from "@/lib/voice";
 
 // Records one answer in the browser: the microphone (MediaRecorder), the turn clock, and the live transcript.
 // The live transcript is browser speech recognition, for display only (I5); the saved transcript always comes
@@ -9,13 +10,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export const WARN_MS = 150_000; // 2:30: warn the user (I6)
 export const LIMIT_MS = 180_000; // 3:00: the turn ends (I6)
 
+
 // Chrome/Edge record webm (opus), Safari records mp4. The server accepts both.
 const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
 const BITS_PER_SECOND = 64_000; // 3 minutes is about 1.4 MB, well under Vercel's 4.5 MB request limit
 
 export type MicResult = "ok" | "blocked" | "missing" | "error";
 // speechStartMs: when the user started speaking, ms after recording started; null if no speech was detected.
-export type Recording = { blob: Blob; recordingMs: number; speechStartMs: number | null };
+// voice: pitch and loudness summary (extra, src/lib/voice.ts); null if it could not be measured.
+export type Recording = { blob: Blob; recordingMs: number; speechStartMs: number | null; voice: VoiceSummary | null };
 
 // Time to start (ARCHITECTURE.md decision a): the first moment the mic level stays above SPEECH_RMS for
 // SPEECH_HOLD_MS. Same threshold as the Setup mic check. A single click or bump is shorter than that.
@@ -52,6 +55,8 @@ function newRecognition(): Recognition | null {
 
 export function useAnswerRecorder(onLimit: () => void) {
   const [elapsedMs, setElapsedMs] = useState(0);
+  const level = useRef(0); // the latest mic loudness (0..1-ish), for the on-screen ring; read, not rendered
+
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
   const [liveUnavailable, setLiveUnavailable] = useState(false);
@@ -61,8 +66,9 @@ export function useAnswerRecorder(onLimit: () => void) {
   const chunks = useRef<Blob[]>([]);
   const startedAt = useRef(0);
   const timer = useRef<number | null>(null);
-  const level = useRef<{ ctx: AudioContext; interval: number } | null>(null); // the speech-start detector
+  const detector = useRef<{ ctx: AudioContext; interval: number } | null>(null); // the speech-start detector
   const speechStartMs = useRef<number | null>(null);
+  const voice = useRef<{ ctx: AudioContext; interval: number; summary: () => VoiceSummary } | null>(null);
   const recognition = useRef<Recognition | null>(null);
   const listening = useRef(false); // true while the live transcript should keep running
   const onLimitRef = useRef(onLimit);
@@ -153,10 +159,10 @@ export function useAnswerRecorder(onLimit: () => void) {
   };
 
   const stopLevel = useCallback(() => {
-    if (!level.current) return;
-    window.clearInterval(level.current.interval);
-    level.current.ctx.close().catch(() => {});
-    level.current = null;
+    if (!detector.current) return;
+    window.clearInterval(detector.current.interval);
+    detector.current.ctx.close().catch(() => {});
+    detector.current = null;
   }, []);
 
   // Watch the mic level until speech has lasted SPEECH_HOLD_MS, then note when that speech began.
@@ -190,11 +196,59 @@ export function useAnswerRecorder(onLimit: () => void) {
           runStart = null;
         }
       }, LEVEL_EVERY_MS);
-      level.current = { ctx, interval };
+      detector.current = { ctx, interval };
     } catch {
-      level.current = null;
+      detector.current = null;
     }
   }, [stopLevel]);
+
+  const stopVoice = useCallback((): VoiceSummary | null => {
+    const v = voice.current;
+    voice.current = null;
+    if (!v) return null;
+    window.clearInterval(v.interval);
+    v.ctx.close().catch(() => {});
+    return v.summary();
+  }, []);
+
+  // Voice analysis (extra, not in the v1 spec): for the whole answer, the pitch and loudness of voiced moments,
+  // about 20 readings a second. Separate from the speech-start detector above, which stops early. Only a summary
+  // leaves the browser. If audio processing is unavailable the answer is simply sent without it.
+  const startVoice = useCallback(
+    (mic: MediaStream) => {
+      stopVoice();
+      try {
+        const w = window as unknown as { webkitAudioContext?: typeof AudioContext };
+        const ctx = new (window.AudioContext ?? w.webkitAudioContext!)();
+        ctx.resume().catch(() => {});
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048; // long enough for a 70 Hz voice
+        ctx.createMediaStreamSource(mic).connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        const pitches: number[] = [];
+        const loudness: number[] = [];
+        let voicedMs = 0;
+        const EVERY_MS = 50;
+        const interval = window.setInterval(() => {
+          if (ctx.state !== "running" || loudness.length >= 4000) return;
+          analyser.getFloatTimeDomainData(samples);
+          let sum = 0;
+          for (const x of samples) sum += x * x;
+          const rms = Math.sqrt(sum / samples.length);
+          level.current = rms;
+          if (rms <= SPEECH_RMS) return;
+          voicedMs += EVERY_MS;
+          loudness.push(20 * Math.log10(rms));
+          const hz = detectPitch(samples, ctx.sampleRate);
+          if (hz) pitches.push(hz);
+        }, EVERY_MS);
+        voice.current = { ctx, interval, summary: () => summarizeVoice(pitches, loudness, voicedMs) };
+      } catch {
+        voice.current = null;
+      }
+    },
+    [stopVoice],
+  );
 
   // Start recording now. Second 0 of the audio = the end of the question (ARCHITECTURE.md decision a).
   // Throws if the microphone is not ready.
@@ -210,8 +264,10 @@ export function useAnswerRecorder(onLimit: () => void) {
     recorder.current = rec;
     startedAt.current = performance.now();
     startLevel(stream.current);
+    startVoice(stream.current);
 
     setElapsedMs(0);
+    level.current = 0;
     setFinalText("");
     setInterimText("");
     setLiveUnavailable(false);
@@ -227,7 +283,7 @@ export function useAnswerRecorder(onLimit: () => void) {
         onLimitRef.current();
       }
     }, 250);
-  }, [startLevel, startLive]);
+  }, [startLevel, startLive, startVoice]);
 
   // Stop recording and return the audio with its duration (from start to Done, or to 3:00).
   const stop = useCallback((): Promise<Recording> => {
@@ -236,6 +292,7 @@ export function useAnswerRecorder(onLimit: () => void) {
     clearTimer();
     stopLevel();
     stopLive();
+    const voiceSummary = stopVoice();
     const speechStart = speechStartMs.current;
     recorder.current = null;
     if (!rec || rec.state === "inactive") return Promise.reject(new Error("The recording had already stopped."));
@@ -243,25 +300,26 @@ export function useAnswerRecorder(onLimit: () => void) {
       rec.onstop = () => {
         const blob = new Blob(chunks.current, { type: rec.mimeType || chunks.current[0]?.type || "audio/webm" });
         if (blob.size === 0) reject(new Error("The recording is empty."));
-        else resolve({ blob, recordingMs, speechStartMs: speechStart });
+        else resolve({ blob, recordingMs, speechStartMs: speechStart, voice: voiceSummary });
       };
       rec.onerror = () => reject(new Error("The recording failed."));
       rec.stop();
     });
-  }, [stopLevel, stopLive]);
+  }, [stopLevel, stopLive, stopVoice]);
 
   // Let go of the microphone, the live transcript and the clock.
   const release = useCallback(() => {
     clearTimer();
     stopLevel();
     stopLive();
+    stopVoice();
     if (recorder.current && recorder.current.state !== "inactive") recorder.current.stop();
     recorder.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
-  }, [stopLevel, stopLive]);
+  }, [stopLevel, stopLive, stopVoice]);
 
   useEffect(() => release, [release]);
 
-  return { prepareMic, start, stop, release, elapsedMs, finalText, interimText, liveUnavailable };
+  return { prepareMic, start, stop, release, elapsedMs, level, finalText, interimText, liveUnavailable };
 }

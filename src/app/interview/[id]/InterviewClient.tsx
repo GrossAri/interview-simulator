@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LIMIT_MS, useAnswerRecorder, WARN_MS, type MicResult, type Recording } from "./useAnswerRecorder";
+import { InterviewerTile, SelfTile } from "./CallTiles";
+import {
+  LIMIT_MS,
+  useAnswerRecorder,
+  WARN_MS,
+  type MicResult,
+  type Recording,
+} from "./useAnswerRecorder";
 
 type Question = {
   turnId: string;
@@ -14,6 +21,8 @@ type Question = {
   questionText: string;
 };
 type QuestionReply = ({ done: false } & Question) | { done: true; status: string };
+// One line of the on-screen conversation: what the interviewer said, and the user's saved answers.
+export type Message = { id: string; who: "interviewer" | "you"; text: string };
 
 // The spoken question starts with no silence, and the first ~0.5 s was lost while the sound output woke up.
 // Playing through Web Audio keeps the output running from LEAD_IN_S before the first word.
@@ -36,7 +45,8 @@ type Phase =
   | "micError"
   | "failed"
   | "ending"
-  | "ended";
+  | "ended"
+  | "interviewFailed"; // the AI failed twice: the server saved the interview as failed (no Try again)
 
 async function errorFrom(res: Response): Promise<{ error: string; code?: string }> {
   const body = await res.json().catch(() => null);
@@ -50,20 +60,32 @@ const MIC_MESSAGES: Record<Exclude<MicResult, "ok">, string> = {
   error: "The microphone could not be started. It may be in use by another app. Fix it, then click Try again.",
 };
 
-function clock(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
 // I4 timing of one turn change, in performance.now() ms. Logged to the console with response_ms.
 type Timing = { done: number; saved?: number; question?: number; speech?: number };
 
-export default function InterviewClient({ interviewId }: { interviewId: string }) {
+// debug: staff debug interview (localhost): no microphone and no voice; answers are typed (src/lib/debug.ts).
+export default function InterviewClient({
+  interviewId,
+  debug = false,
+  history = [],
+}: {
+  interviewId: string;
+  debug?: boolean;
+  history?: Message[];
+}) {
+  const [debugText, setDebugText] = useState("");
+  const [messages, setMessages] = useState<Message[]>(history);
+  const [spokenWords, setSpokenWords] = useState(Number.POSITIVE_INFINITY); // words of the current question shown so far
+  const wordTimer = useRef<number | null>(null);
+  const chatBox = useRef<HTMLDivElement>(null);
+  const debugTextRef = useRef("");
+  const [debugElapsed, setDebugElapsed] = useState(0); // debug interviews: the same answer clock, without a mic
+  useEffect(() => {
+    debugTextRef.current = debugText;
+  }, [debugText]);
   const [question, setQuestion] = useState<Question | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
-  const [showTranscript, setShowTranscript] = useState(true);
-  const [savedTranscript, setSavedTranscript] = useState<string | null>(null); // the answer just saved
   const [endedStatus, setEndedStatus] = useState<string | null>(null);
   const retry = useRef<() => void>(() => {}); // what Try again does for the current failure
   const audioCtx = useRef<AudioContext | null>(null); // one for the whole interview
@@ -82,6 +104,8 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
   const endRef = useRef<() => void>(() => {});
   const getQuestionRef = useRef<(after: "load" | "answer") => void>(() => {});
 
+  const speakAnalyser = useRef<AnalyserNode | null>(null); // the interviewer's voice, for the avatar ring
+
   const finishRef = useRef<() => void>(() => {});
   const recorder = useAnswerRecorder(() => finishRef.current());
   const { prepareMic, start: startRecording, stop: stopRecording, release: releaseMic } = recorder;
@@ -93,7 +117,25 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     setPhase(p);
   }, []);
 
+  // A failed reply from the server: final when the server saved the interview as failed, otherwise Try again.
+  const failFrom = useCallback(
+    async (res: Response, again: () => void) => {
+      const { error: message, code } = await errorFrom(res);
+      if (code === "interview_failed") {
+        ended.current = true; // ignore anything still in flight
+        fail(message, () => {}, "interviewFailed");
+      } else fail(message, again);
+    },
+    [fail],
+  );
+
+  const stopWords = () => {
+    if (wordTimer.current !== null) window.clearInterval(wordTimer.current);
+    wordTimer.current = null;
+  };
+
   const stopPlayback = useCallback(() => {
+    stopWords();
     const src = source.current;
     source.current = null; // set first, so its onended does not start a recording
     try {
@@ -169,14 +211,32 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     stopPlayback();
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(ctx.destination);
+    if (!speakAnalyser.current || speakAnalyser.current.context !== ctx) {
+      speakAnalyser.current = ctx.createAnalyser();
+      speakAnalyser.current.fftSize = 1024;
+      speakAnalyser.current.connect(ctx.destination);
+    }
+    src.connect(speakAnalyser.current);
     src.onended = () => {
       if (source.current !== src) return; // stopped on purpose, not finished
       source.current = null;
+      stopWords();
+      setSpokenWords(Number.POSITIVE_INFINITY);
       startAnswer();
     };
     source.current = src;
     src.start(ctx.currentTime + LEAD_IN_S);
+    // Stream the question's words into the conversation as they are spoken (an even pace over the audio).
+    const words = q.questionText.split(/\s+/).length;
+    const every = Math.max(60, (buffer.duration * 1000) / Math.max(1, words));
+    stopWords();
+    setSpokenWords(0);
+    const begin = performance.now() + LEAD_IN_S * 1000;
+    wordTimer.current = window.setInterval(() => {
+      const n = Math.floor((performance.now() - begin) / every) + 1;
+      setSpokenWords(Math.max(0, n));
+      if (n >= words) stopWords();
+    }, 50);
     setPhase("speaking");
     measure(q, performance.now() + LEAD_IN_S * 1000);
   }, [getAudioCtx, measure, startAnswer, stopPlayback]);
@@ -186,6 +246,13 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
   const ask = useCallback(
     async (q: Question) => {
       setError(null);
+      if (debug) {
+        // Debug: no voice, no microphone. The question is on screen; type the answer.
+        finishing.current = false;
+        setDebugText("");
+        setPhase("recording");
+        return;
+      }
       const mic = await prepareMic();
       if (ended.current) return;
       if (mic !== "ok") {
@@ -201,7 +268,8 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       const res = await fetch(`/api/turns/${q.turnId}/speech`).catch(() => null);
       if (ended.current) return;
       if (!res?.ok) {
-        fail(res ? (await errorFrom(res)).error : "Connection lost while getting the interviewer's voice.", () => askRef.current(q));
+        if (res) await failFrom(res, () => askRef.current(q));
+        else fail("Connection lost while getting the interviewer's voice.", () => askRef.current(q));
         return;
       }
       try {
@@ -213,7 +281,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       if (timing.current) timing.current.speech = performance.now();
       await play();
     },
-    [fail, getAudioCtx, play, prepareMic],
+    [debug, fail, failFrom, getAudioCtx, play, prepareMic],
   );
 
   // A new turn from the question route: show it and speak it, or show that the interview is over.
@@ -231,9 +299,13 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       questionAudio.current = null; // a new turn: its own voice
       current.current = reply;
       setQuestion(reply);
+      setSpokenWords(debug ? Number.POSITIVE_INFINITY : 0);
+      setMessages((m) =>
+        m.some((x) => x.id === reply.turnId) ? m : [...m, { id: reply.turnId, who: "interviewer", text: reply.questionText }],
+      );
       await ask(reply);
     },
-    [ask, releaseAudio, releaseMic, stopPlayback],
+    [ask, debug, releaseAudio, releaseMic, stopPlayback],
   );
 
   // Get the current turn (page load) or the next one (after an answer is saved).
@@ -244,16 +316,14 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       const res = await fetch(`/api/interviews/${interviewId}/question`, { method: "POST" }).catch(() => null);
       if (ended.current) return;
       if (!res?.ok) {
-        fail(
-          res ? (await errorFrom(res)).error : "Connection lost while getting the next question.",
-          () => getQuestionRef.current(after),
-        );
+        if (res) await failFrom(res, () => getQuestionRef.current(after));
+        else fail("Connection lost while getting the next question.", () => getQuestionRef.current(after));
         return;
       }
       if (timing.current) timing.current.question = performance.now();
       await show(await res.json());
     },
-    [fail, interviewId, show],
+    [fail, failFrom, interviewId, show],
   );
 
   // Send the recording. The server stores it, transcribes it and saves the turn; only its "saved" counts.
@@ -265,9 +335,11 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     setError(null);
     const ext = rec.blob.type.includes("mp4") ? "mp4" : "webm";
     const form = new FormData();
+    if (debug) form.append("debug_text", debugTextRef.current);
     form.append("audio", rec.blob, `answer.${ext}`);
     form.append("recording_ms", String(rec.recordingMs));
     if (rec.speechStartMs !== null) form.append("speech_start_ms", String(rec.speechStartMs));
+    if (rec.voice) form.append("voice", JSON.stringify(rec.voice));
     const res = await fetch(`/api/turns/${q.turnId}/answer`, { method: "POST", body: form }).catch(() => null);
     if (!res) {
       fail("Connection lost while saving your answer. Check your internet connection.", () => uploadRef.current());
@@ -281,16 +353,25 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
         setPhase("repeat");
         return;
       }
+      if (code === "interview_failed") {
+        ended.current = true;
+        fail(message, () => {}, "interviewFailed");
+        return;
+      }
       fail(message, () => uploadRef.current());
       return;
     }
     const body: { transcript?: string } | null = await res.json().catch(() => null);
     pending.current = null;
     if (timing.current) timing.current.saved = performance.now();
-    setSavedTranscript(body?.transcript ?? null);
+
+    if (body?.transcript) {
+      const said = body.transcript;
+      setMessages((m) => [...m, { id: `${q.turnId}-answer`, who: "you", text: said }]);
+    }
     // ask on as soon as the answer is saved (I4), unless End interview was clicked meanwhile.
     if (!ended.current) await getQuestion("answer");
-  }, [fail, getQuestion]);
+  }, [debug, fail, getQuestion]);
 
   // Tracks the upload, so End interview can wait for an answer the user already finished.
   const upload = useCallback(async () => {
@@ -309,6 +390,15 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     finishing.current = true;
     timing.current = { done: performance.now() };
     audioCtx.current?.resume().catch(() => {}); // inside the click, so the next question may play (Safari)
+    if (debug) {
+      if (!debugTextRef.current.trim()) {
+        finishing.current = false;
+        return;
+      }
+      pending.current = { blob: new Blob([], { type: "audio/webm" }), recordingMs: 1, speechStartMs: null, voice: null };
+      await upload();
+      return;
+    }
     try {
       pending.current = await stopRecording();
     } catch (e) {
@@ -321,7 +411,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
       return;
     }
     await upload();
-  }, [ask, fail, stopRecording, upload]);
+  }, [ask, debug, fail, stopRecording, upload]);
 
   useEffect(() => {
     finishRef.current = finish;
@@ -359,6 +449,7 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
   }, [endNow]);
 
   const endInterview = () => {
+    if (debug) return void endNow(); // debug: no confirm dialog (it would block browser-automation tools)
     const ok = window.confirm(
       "End the interview now? Answers already saved are kept. An answer you are giving right now is not saved.",
     );
@@ -389,163 +480,256 @@ export default function InterviewClient({ interviewId }: { interviewId: string }
     phase === "speaking"
       ? "animate-pulse bg-blue-500"
       : phase === "recording"
-        ? "animate-pulse bg-red-500"
-        : "bg-zinc-300 dark:bg-zinc-500";
-  const warn = recorder.elapsedMs >= WARN_MS;
+        ? "animate-pulse bg-[#c2513f]/150"
+        : "bg-ink/20";
+  const elapsed = debug ? debugElapsed : recorder.elapsedMs;
+  const warn = phase === "recording" && elapsed >= WARN_MS;
+
+  // Debug interviews run the same 3:00 answer clock (warning at 2:30, saved at 3:00), without a microphone.
+  useEffect(() => {
+    if (!debug || phase !== "recording") return;
+    const began = performance.now();
+    let hit = false;
+    const t = window.setInterval(() => {
+      const ms = Math.min(performance.now() - began, LIMIT_MS);
+      setDebugElapsed(ms);
+      if (ms >= LIMIT_MS && !hit) {
+        hit = true;
+        finishRef.current();
+      }
+    }, 250);
+    return () => {
+      window.clearInterval(t);
+      setDebugElapsed(0);
+    };
+  }, [debug, phase]);
+
+  // Keep the conversation scrolled to its newest line.
+  const liveText = phase === "recording" && !debug ? `${recorder.finalText} ${recorder.interimText}`.trim() : "";
+  useEffect(() => {
+    const box = chatBox.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [messages.length, spokenWords, liveText, phase]);
 
   if (phase === "ended") {
     return (
-      <section className="mt-6 rounded-lg border p-6" role="status">
-        <h2 className="text-xl font-semibold">
+      <section className="card mx-auto mt-10 max-w-xl p-8 text-center" role="status">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-2xl text-sage">✓</div>
+        <h2 className="mt-4 text-2xl font-bold text-ink">
           {endedStatus === "completed" ? "Interview complete" : "Interview ended early"}
         </h2>
-        <p className="mt-2 text-zinc-700 dark:text-zinc-200">
-          Your saved answers are kept. The feedback report is not available yet.
+        <p className="mt-2 text-ink/70">
+          Your answers are saved. Your feedback report is being written now; it usually takes under a minute.
         </p>
-        <Link href="/history" className="mt-4 inline-block underline">
-          Go to History
+        <Link href={`/report/${interviewId}`} className="btn-primary mt-6 px-6 py-3 text-base">
+          See your report →
         </Link>
       </section>
     );
   }
 
+  const hidePending = (m: Message) => m.id === question?.turnId && ["loading", "fetchingAudio"].includes(phase);
+  const shown = (m: Message) => {
+    if (m.who !== "interviewer" || m.id !== question?.turnId || !Number.isFinite(spokenWords)) return m.text;
+    return m.text.split(/\s+/).slice(0, spokenWords).join(" ");
+  };
+
   return (
-    <div className="mt-6 flex flex-col gap-6">
-      <div className="flex min-h-8 items-center gap-3">
-        {speaker && (
-          <div className="flex items-center gap-3" aria-live="polite">
-            <span className={`h-3 w-3 rounded-full ${dot}`} />
-            <span className="font-medium">{speaker}</span>
+    <div className="mt-4 grid gap-5 lg:h-[calc(100vh-10rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <KeyboardDone active={phase === "recording"} onDone={finish} />
+
+      {/* The call: two tiles and a control bar. */}
+      <div className="flex min-h-0 flex-col gap-4">
+        {/* Like a video call: the interviewer fills the stage, you are the small window in the corner. */}
+        <div className="relative min-h-80 flex-1">
+          <div className="absolute inset-0">
+            <InterviewerTile
+              analyser={speakAnalyser}
+              speaking={phase === "speaking"}
+              thinking={phase === "thinking" || phase === "loading" || phase === "fetchingAudio"}
+              caption={null}
+            />
+          </div>
+          <div className="absolute top-4 right-4 w-40 sm:w-56 xl:w-72">
+            <div className="aspect-video">
+              <SelfTile level={recorder.level} recording={phase === "recording"} camera={!debug} />
+            </div>
+          </div>
+        </div>
+
+        <div className="card flex flex-wrap items-center justify-center gap-3 px-4 py-3">
+          <span className="flex min-w-44 items-center gap-2 text-sm text-ink/70" aria-live="polite">
+            <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
+            {speaker || "\u00a0"}
+          </span>
+          <button onClick={finish} disabled={phase !== "recording"} title="Shortcut: Space" className="btn-success px-6 py-3">
+            Done answering <kbd className="rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal">Space</kbd>
+          </button>
+          <button onClick={endInterview} disabled={phase === "ending"} className="btn-danger py-3">
+            {phase === "ending" ? "Ending…" : "End interview"}
+          </button>
+        </div>
+
+        {phase === "recording" && warn && (
+          <p role="alert" className="rounded-xl bg-amber/10 p-3 text-amber">
+            About 30 seconds left. Start wrapping up your answer; it will be saved automatically when time runs out.
+          </p>
+        )}
+        {phase === "blocked" && (
+          <div className="card card-pad text-center">
+            <p className="text-ink">Your browser held back the sound. Click to hear the question.</p>
+            <button onClick={play} className="btn-primary mt-3">
+              ▶ Play question
+            </button>
           </div>
         )}
-        <button
-          onClick={endInterview}
-          disabled={phase === "ending"}
-          className="ml-auto rounded-md border border-red-400 px-4 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-500 dark:text-red-300 dark:hover:bg-red-950"
-        >
-          {phase === "ending" ? "Ending…" : "End interview"}
-        </button>
+        {phase === "repeat" && (
+          <div role="alert" className="rounded-xl bg-amber/10 p-4 text-amber">
+            <p>We couldn&apos;t hear an answer. Please answer again. The question will play once more first.</p>
+            <button onClick={() => question && ask(question)} className="btn-secondary mt-3">
+              Answer again
+            </button>
+          </div>
+        )}
+        {phase === "interviewFailed" && (
+          <div role="alert" className="rounded-xl bg-[#c2513f]/15 p-4 text-[#f08a78]">
+            <p className="font-semibold">The interview could not continue.</p>
+            <p className="mt-1">{error}</p>
+            <Link href="/history" className="btn-secondary mt-3">
+              Go to History
+            </Link>
+          </div>
+        )}
+        {(phase === "failed" || phase === "micError") && (
+          <div role="alert" className="rounded-xl bg-[#c2513f]/15 p-4 text-[#f08a78]">
+            <p>{error}</p>
+            <button onClick={() => retry.current()} className="btn-secondary mt-3">
+              Try again
+            </button>
+          </div>
+        )}
       </div>
 
-      <section className="rounded-lg border p-6">
-        {question ? (
-          <>
-            <p className="text-sm text-zinc-500 dark:text-zinc-300">
-              Question {question.questionNumber} of {question.total}
-              {question.followUp > 0 && ` · Follow-up ${question.followUp}`}
+      {/* Side panel: progress and the conversation, both speakers. */}
+      <aside className="card flex min-h-[28rem] flex-col overflow-hidden lg:min-h-0">
+        <div className="border-b border-ink/15 p-4">
+          <div className="flex items-center justify-between">
+            <p className="eyebrow">
+              {question ? `Question ${question.questionNumber} of ${question.total}` : "Starting"}
+              {question && question.followUp > 0 && <span className="text-sage"> · follow-up</span>}
             </p>
-            <p className="mt-2 text-xl text-zinc-900 dark:text-zinc-50">{question.questionText}</p>
-          </>
-        ) : (
-          phase === "loading" && (
-            <p className="text-zinc-500 dark:text-zinc-300">The interviewer is preparing the question…</p>
-          )
-        )}
-      </section>
-
-      {phase === "blocked" && (
-        <div>
-          <p className="text-zinc-700 dark:text-zinc-200">Your browser held back the sound. Click to hear the question.</p>
-          <button onClick={play} className="mt-2 rounded-md bg-black px-5 py-2 text-white dark:bg-white dark:text-black">
-            Play question
-          </button>
-        </div>
-      )}
-
-      {phase === "recording" && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <span
-              className={`font-mono text-lg tabular-nums ${warn ? "text-amber-700 dark:text-amber-300" : "text-zinc-800 dark:text-zinc-100"}`}
-              aria-label="Time used"
-            >
-              {clock(recorder.elapsedMs)} / {clock(LIMIT_MS)}
-            </span>
-            <button
-              onClick={finish}
-              className="rounded-md bg-black px-6 py-2 font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
-            >
-              Done answering
-            </button>
-            <button
-              onClick={() => setShowTranscript((s) => !s)}
-              className="rounded-md border px-4 py-2 text-zinc-800 dark:text-zinc-100"
-            >
-              {showTranscript ? "Hide transcript" : "Show transcript"}
-            </button>
+            <p className="text-xs text-ink/55">Transcript</p>
           </div>
-          {warn && (
-            <p
-              role="alert"
-              className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
-            >
-              30 seconds left. Wrap up your answer. It will be saved automatically at 3:00.
-            </p>
-          )}
-          {showTranscript && (
-            <section className="rounded-lg border p-4" aria-label="Live transcript">
-              <p className="text-sm text-zinc-500 dark:text-zinc-300">Live transcript (on screen only)</p>
-              {recorder.liveUnavailable ? (
-                <p className="mt-2 text-zinc-700 dark:text-zinc-200">
-                  The live transcript is not available in this browser right now. Your answer is still being recorded.
-                </p>
-              ) : (
-                <p className="mt-2 min-h-12 whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">
-                  {recorder.finalText}{" "}
-                  <span className="text-zinc-500 dark:text-zinc-300">{recorder.interimText}</span>
-                  {!recorder.finalText && !recorder.interimText && (
-                    <span className="text-zinc-500 dark:text-zinc-300">Start speaking…</span>
-                  )}
-                </p>
-              )}
-            </section>
+          {question && (
+            <div className="mt-2.5 flex gap-1" aria-hidden>
+              {Array.from({ length: question.total }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 flex-1 rounded-full ${i < question.questionNumber ? "bg-sage" : "bg-ink/10"}`}
+                />
+              ))}
+            </div>
           )}
         </div>
-      )}
 
-      {phase === "uploading" && <p className="text-zinc-700 dark:text-zinc-200">Saving your answer…</p>}
-      {phase === "ending" && <p className="text-zinc-700 dark:text-zinc-200">Ending the interview…</p>}
+        <div ref={chatBox} className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite" aria-label="Conversation">
+          {messages.length === 0 && <Typing who="interviewer" />}
+          {messages.map((m) =>
+            hidePending(m) ? (
+              <Typing key={m.id} who="interviewer" />
+            ) : (
+              <Bubble key={m.id} who={m.who} text={shown(m)} />
+            ),
+          )}
+          {phase === "thinking" && <Typing who="interviewer" />}
+          {phase === "uploading" && <p className="text-center text-xs text-ink/55">Saving your answer…</p>}
+          {phase === "recording" && !debug && (
+            <Bubble
+              who="you"
+              live
+              text={
+                recorder.liveUnavailable
+                  ? "(Live transcript not available in this browser. Your answer is still being recorded.)"
+                  : liveText || "Listening…"
+              }
+            />
+          )}
+        </div>
 
-      {phase === "thinking" && (
-        <div className="flex flex-col gap-3">
-          <p className="font-medium text-green-700 dark:text-green-300" role="status">
-            Answer saved ✓
+        {phase === "recording" && debug && (
+          <div className="border-t border-dashed border-amber/40 p-3">
+            <p className="mb-1.5 text-xs font-semibold tracking-wide text-amber uppercase">Debug: type the answer</p>
+            <textarea
+              value={debugText}
+              onChange={(e) => setDebugText(e.target.value)}
+              rows={4}
+              autoFocus
+              placeholder="Type what the candidate would say, then press Done answering."
+              className="field text-sm"
+            />
+          </div>
+        )}
+        {phase === "recording" && !debug && (
+          <p className="border-t border-ink/15 px-4 py-2 text-[11px] text-ink/55">
+            Live text is on screen only. The saved transcript is made from your recording.
           </p>
-          {savedTranscript && (
-            <section className="rounded-lg border p-4" aria-label="Your saved answer">
-              <p className="text-sm text-zinc-500 dark:text-zinc-300">Your answer, as saved</p>
-              <p className="mt-2 whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">{savedTranscript}</p>
-            </section>
-          )}
-        </div>
-      )}
-
-      {phase === "repeat" && (
-        <div
-          role="alert"
-          className="rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
-        >
-          <p>We couldn&apos;t hear an answer. Please answer again. The question will play once more first.</p>
-          <button
-            onClick={() => question && ask(question)}
-            className="mt-2 rounded-md border border-amber-500 px-4 py-1"
-          >
-            Answer again
-          </button>
-        </div>
-      )}
-
-      {(phase === "failed" || phase === "micError") && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
-        >
-          <p>{error}</p>
-          <button onClick={() => retry.current()} className="mt-2 rounded-md border border-red-400 px-4 py-1">
-            Try again
-          </button>
-        </div>
-      )}
+        )}
+      </aside>
     </div>
   );
+}
+
+function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text: string; live?: boolean }) {
+  const mine = who === "you";
+  return (
+    <div className={`flex gap-2.5 ${mine ? "flex-row-reverse" : ""}`}>
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-paper ${
+          mine ? "bg-sage" : "bg-navy"
+        }`}
+      >
+        {mine ? "You" : "AI"}
+      </span>
+      <div
+        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+          mine
+            ? `rounded-tr-sm bg-sage/10 text-ink ${live ? "opacity-70" : ""}`
+            : "rounded-tl-sm bg-ink/[0.05] text-ink"
+        }`}
+      >
+        {text}
+      </div>
+    </div>
+  );
+}
+
+function Typing({ who }: { who: "interviewer" | "you" }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-[#fff]">
+        {who === "you" ? "You" : "AI"}
+      </span>
+      <span className="flex gap-1 rounded-2xl rounded-tl-sm bg-ink/[0.05] px-3.5 py-3" aria-label="typing">
+        {[0, 150, 300].map((d) => (
+          <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink/40" style={{ animationDelay: `${d}ms` }} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+// Space = Done answering while recording (not while typing in a field).
+function KeyboardDone({ active, onDone }: { active: boolean; onDone: () => void }) {
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.code !== "Space" || e.repeat || t?.closest("input, textarea, select")) return;
+      e.preventDefault();
+      onDone();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, onDone]);
+  return null;
 }

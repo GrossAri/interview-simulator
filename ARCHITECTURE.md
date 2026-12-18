@@ -10,9 +10,9 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 | `/notice` | Recording notice, must accept once (A4) | signed in |
 | `/setup` | Setup: role, length, mic check, interviews left today | signed in |
 | `/interview/[id]` | Interview | owner |
-| `/report/[id]` | Report + rating (also opened from History) | owner, team |
-| `/history` | History | signed in |
-| `/team` | Team view, export, summary (placeholder until F7; 404 for users) | team/instructor |
+| `/report/[id]` | Report: 3 fixes, per-answer note + quote + four measures, transcript and audio; rating; Retry (F4) | owner, staff |
+| `/history` | History (F5): own interviews newest first with date, role, length, status; open the report, continue one in progress, delete with a confirm | signed in |
+| `/team` | Team view (F7): summary, every user's interviews (deleted and failed included, marked), each opens the report with its AI call log; JSON export (404 for users) | team/instructor |
 
 `src/proxy.ts` (Next 16's name for middleware) sends any signed-out request to `/`, except `/` itself and `/auth/callback` (the Google return); signed-out `/api/*` gets 401 (A1). `/auth/signout` is a POST that needs a session, so it is not public.
 
@@ -21,7 +21,7 @@ Next.js (TypeScript, App Router) on Vercel · Supabase (Google sign-in, Postgres
 ## API routes
 Built: `POST /api/interviews/[id]/question` (the current turn: returns an unanswered turn as is, so a reload never asks something new; once it is answered, makes the next one, or marks the interview `completed` and returns `{ done, status }`) · `GET /api/turns/[turnId]/speech` (the turn's question as mp3, one TTS call per request; the browser fetches it once per turn and plays the blob) · `POST /api/turns/[turnId]/answer` (multipart `audio` + `recording_ms` + optional `speech_start_ms`; stores, transcribes and saves one answer; 422 `nothing_transcribed` if nothing was heard; 409 if already saved) · `POST /api/interviews/[id]/end` (End interview: `in_progress` → `ended_early`; idempotent, never changes `completed`) · `POST /api/turns/[turnId]/response-time` (`{ response_ms }`, I4, saved once).
 Start is a server action (`src/app/setup/actions.ts`), not a route. Every route checks the session and the notice, then `getOwnInterview()` (`src/lib/interviews.ts`): owner only, not deleted, otherwise 404 (P1).
-Planned: `/api/report` (analyze, retry) · `/api/rating` · `/api/team/export`.
+F4: `POST /api/interviews/[id]/report` runs the analyzer for an ended interview, or returns the newest report; the Retry button calls it again. The rating is a server action (`src/app/report/[id]/actions.ts`, owner only, one per report, a new one replaces it). F7: `GET /api/team/export` (staff only) downloads every interview as one JSON file: account, turns (transcript, word timestamps, timings, `has_audio` instead of audio), reports with ratings, and the full AI call log (T2, D2). Team view and export read through RLS in pages of 1000 rows (`src/lib/team.ts`).
 
 ## Tables and audio (D1, F2)
 Migrations in `supabase/migrations/`, run in order in Supabase > SQL Editor: `001_accounts.sql` (F1), `002_interviews.sql`, `003_audio_storage.sql`, `004_turn_response_ms.sql` (F3.3).
@@ -69,7 +69,36 @@ Every AI call goes through one helper that writes an `ai_calls` row.
 
 ## AI helper and models (F3.1, Dec 16 2026)
 `src/lib/ai.ts` is the only place that calls OpenAI or reads `OPENAI_API_KEY` (server only, P3). Every call goes through `logged()`, which writes one `ai_calls` row with step, prompt version, model, input, output, response ms, cost and error, on success and on failure (D2). SDK retries are off (`maxRetries: 0`), so each real call is logged; the retry-once rule comes in F6. Each model name is one constant there, so a switch is a one-line edit. Prices checked on developers.openai.com Dec 16 2026.
-- **Interviewer LLM: `gpt-6.1-terra`**, Responses API (recommended for new projects), `reasoning.effort: "none"` (the lowest it supports) for speed (I4). $1 / $5 per 1M input / output tokens; cost is computed from the returned token usage. Chosen over `gpt-6-luna` ($0.10 / $0.50) for follow-ups that refer to specifics (check 4). We may try luna for follow-ups once F3.3 works, and keep it only if check 4 still passes every time. The F4 report model is a separate choice.
+- **Interviewer LLM: `gpt-6.1-terra`**, Responses API (recommended for new projects), `reasoning.effort: "none"` (the lowest it supports) for speed (I4). $1 / $5 per 1M input / output tokens; cost is computed from the returned token usage. Chosen over `gpt-6-luna` ($0.10 / $0.50) for follow-ups that refer to specifics (check 4). We may try luna for follow-ups once F3.3 works, and keep it only if check 4 still passes every time. **Analyzer (F4)**: the same model through `generateText`, with `reasoning.effort: "low"`, a 45 s timeout and a strict JSON schema (`prompts/analyzer.v1.md`, STAR as the yardstick).
 - **Voice: `tts-1`**, `/v1/audio/speech`, voice `alloy`, mp3. $15 per 1M characters, so the logged cost is exact (characters × price). Lowest latency of the TTS models. **Shuts down Jan 6 2027** (with `tts-1-hd` and `gpt-4o-mini-tts`; the replacement is the Realtime API). That is after the Dec 17 deadline, so it is fine for v1.
 - **Speech-to-text: `whisper-1`** (F3.2), step `transcription`, prompt `prompts/stt-fillers.v1.md`, `verbose_json` with word timestamps. Cost = audio minutes × $0.006 (from whisper's `duration`). Timeout 45 s, below the answer route's `maxDuration` of 60 s, so a slow call is logged as failed rather than cut off.
 - Prompts are read from `prompts/` at run time; `next.config.ts` `outputFileTracingIncludes` ships them with the API routes on Vercel.
+
+## Report (F4, Dec 17 2026)
+- **Measures in code** (`src/lib/measures.ts`, pure, tested): filler count by the spec's list ("like" only as a filler, not "I'd like"; "kind of" not after "what"/"the"), fillers per minute (an answer under 10 s counts as 10 s), answer length and time to start from the turn's saved columns, and the flags (> 5 per minute, < 30 s or > 2 min, > 10 s). Rambling is the analyzer's call, with a quote. Extras, labeled as such: pace in words per minute and pauses of 3 s or more, from the word timestamps.
+- **Analyzer** (`src/lib/report.ts`): one call with every answered turn (unanswered ones are skipped). Its output is checked before anything is saved: a note for every answer, exactly 3 fixes each pointing to a real answer, and every quote really in that answer's transcript (exact match ignoring case and punctuation, else the transcript sentence sharing at least 60% of the quote's meaningful words, else rejected). A failed or rejected call saves nothing; the screen says so and offers Retry. The raw output is in `ai_calls`.
+- **Stored** in `reports.answer_notes` (per answer: turn id, note, quote, strength, STAR coverage, rambling + reason + quote, the measures) and `reports.top_fixes`, with prompt version and model (D2).
+
+## History, delete, daily cap (F5, Dec 17 2026)
+- **History** reads the user's own interviews through RLS (deleted ones are hidden by the policy too). Delete is a server action (`src/app/history/actions.ts`): owner only, sets `deleted_by_user_at`, nothing is erased; Team view still lists it, marked (H3).
+- **Daily cap** (`src/lib/cap.ts`): starts since midnight New York time, counted with the service role so deleted interviews still count; failed ones do not; staff are exempt. Setup shows "N of 3 left today"; at the cap Start is disabled with "Resets at 12:00 AM ET", and the Start action checks again on the server (A3).
+- **Abandoned interviews** (`src/lib/lifecycle.ts`): an interview still `in_progress` with no new turn or answer for 15 minutes becomes `ended_early` (end time = last activity) when History, Setup or Team view is opened.
+
+## Failure cases (F6, Dec 17 2026)
+- **Retry once**: every AI call goes through `loggedWithRetry()` in `src/lib/ai.ts`; each attempt is its own `ai_calls` row (the second has `attempt: 2` in its input).
+- **Then failed**: if the next question, the interviewer's voice or a transcription still fails, the route calls `failInterview()` (`src/lib/lifecycle.ts`): status `failed` (only from `in_progress`), a plain message and `code: "interview_failed"`. The screen shows it with a link to History and no Try again. A transcription failure keeps the stored audio's path on the turn. Failed interviews do not count toward the cap.
+- **Not AI**: a storage or connection error keeps the turn's Try again (the recording is kept in the browser). The report is different by the spec: nothing is saved and the Report screen offers Retry. The analyzer has 2 x 25 s.
+- **Connection lost / tab closed**: see F5 (abandoned interviews become ended early).
+
+## Voice analysis (extra, not in the v1 spec)
+- While the user answers, `useAnswerRecorder` runs a second mic meter for the whole answer (separate from the speech-start detector): about 20 readings a second; for each voiced reading the loudness in dB and the pitch by autocorrelation (`src/lib/voice.ts`, 70–400 Hz).
+- Only a summary is sent with the answer and saved in `turns.voice` (migration `005_turn_voice.sql`): typical pitch, pitch variation in semitones (under 1.5 = monotone), loudness variation. Saved after the answer, separately, so a missing column never costs an answer.
+- The report shows it under each answer labeled "Voice (extra)" and the analyzer gets it as a measure. Delivery extras from the word timestamps (pace, pauses of 3 s or more) are in `measures.ts`.
+
+## Interview UX, job description, redesign (extras, Dec 17 2026; branch feat/11-interview-ux)
+- **Look:** one dark theme for every screen (`globals.css`: `card`, `btn-*`, `field`, `pill` utilities; html has class `dark`). Top bar in `SignedInShell` with `components/NavLinks` and `components/Logo`.
+- **Interview screen:** a call layout. `CallTiles.tsx`: the interviewer avatar (rings follow its voice through an AnalyserNode on playback) fills the stage; the user's camera is a corner window (display only: never recorded or uploaded). The right panel is the conversation for both speakers: the question streams in word by word while it is spoken, the user's live words show as their bubble (browser speech recognition, display only), then the saved transcript. Space = Done answering. A reload rebuilds the conversation from saved turns. Only Done (or 3:00) ends a turn (I2).
+- **Interviewer prompts v2:** `interviewer.v2` (a short spoken welcome), `interviewer-next.v2` (the whole conversation as context; answers pushback in one sentence and rewords; steers an off-topic answer back once, then moves on; uses the job description).
+- **Job description:** optional on Setup; checked once on Start (`src/lib/jobDescription.ts`, prompt `job-check.v1`, AI log step `job_check`). Not a job description → the interview does not start and the user is told why. Saved on `interviews.job_description` (migration `006_job_description.sql`, which also allows the new log step). Fills an empty target role with the job title.
+- **Debug interviews** (`src/lib/debug.ts`): staff only, and only on localhost unless `ALLOW_DEBUG_INTERVIEWS=1`. No microphone, no voice, typed answers saved with simulated word timings, so the loop can be tested without a mic or by a browser tool. Not available to users (I2 holds).
+

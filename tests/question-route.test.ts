@@ -88,11 +88,11 @@ describe("who may ask", () => {
 });
 
 describe("the current turn", () => {
-  it("makes the first question with interviewer.v1 and saves it as turn 1", async () => {
+  it("makes the first question with interviewer.v2 and saves it as turn 1", async () => {
     vi.mocked(generateText).mockResolvedValue({ text: "Hello. Tell me about a time...", logId: "log-1" });
     const { status, body } = await post();
     expect(status).toBe(200);
-    expect(lastCall()).toMatchObject({ step: "question", promptVersion: "interviewer.v1" });
+    expect(lastCall()).toMatchObject({ step: "question", promptVersion: "interviewer.v2" });
     expect(lastCall().input).toContain("Software intern");
     expect(body).toMatchObject({ done: false, position: 1, kind: "question", questionNumber: 1, followUp: 0, total: 3 });
     expect(fake.db.turns).toHaveLength(1);
@@ -115,7 +115,7 @@ describe("follow-ups (I3, check 4)", () => {
     model("follow_up");
     const { body } = await post();
     const call = lastCall();
-    expect(call.promptVersion).toBe("interviewer-next.v1");
+    expect(call.promptVersion).toBe("interviewer-next.v2");
     expect(call.step).toBe("follow_up");
     expect(call.input).toContain("Priya");
     expect(call.input).toContain("30 percent");
@@ -149,15 +149,19 @@ describe("follow-ups (I3, check 4)", () => {
     expect(lastCall().jsonSchema?.schema).toMatchObject({ properties: { action: { enum: ["question"] } } });
   });
 
-  it("the input has the earlier main questions but only the current thread's answers", async () => {
+  // v2: the interviewer sees the whole conversation, so it remembers everything the candidate said.
+  it("the input has the whole conversation: earlier questions and answers, then the current thread", async () => {
     withTurns("q", "f", "q");
     fake.db.turns[0].transcript = "OLD ANSWER";
     fake.db.turns[2].transcript = "NEW ANSWER";
     model("follow_up");
     await post();
-    expect(lastCall().input).toContain("question text 1");
-    expect(lastCall().input).toContain("NEW ANSWER");
-    expect(lastCall().input).not.toContain("OLD ANSWER");
+    const input = lastCall().input;
+    expect(input).toContain("question text 1");
+    expect(input).toContain("OLD ANSWER");
+    expect(input).toContain("NEW ANSWER");
+    expect(input.indexOf("OLD ANSWER")).toBeLessThan(input.indexOf("Current thread"));
+    expect(input.indexOf("NEW ANSWER")).toBeGreaterThan(input.indexOf("Current thread"));
   });
 });
 
@@ -193,18 +197,23 @@ describe("the end (I7)", () => {
     withTurns("q");
     vi.mocked(generateText).mockResolvedValue({ text: "not json", logId: "log-1" });
     expect((await post()).status).toBe(502);
+    expect(fake.db.turns).toHaveLength(1);
+    withTurns("q");
+    interview().status = "in_progress"; // the first failure saved it as failed (F6); start over
     model("follow_up", "  ");
     expect((await post()).status).toBe(502);
     expect(fake.db.turns).toHaveLength(1);
   });
 
-  it("an AI failure is 502 and saves nothing (never faked)", async () => {
+  // F6: generateText has already retried once when it throws, so the interview is saved as failed.
+  it("an AI failure is 502, saves no turn, and saves the interview as failed (never faked)", async () => {
     withTurns("q");
     vi.mocked(generateText).mockRejectedValue(new Error("timeout"));
     const { status, body } = await post();
     expect(status).toBe(502);
-    expect(body.error).toMatch(/AI service failed/);
+    expect(body.error).toMatch(/AI service failed twice/);
+    expect(body.code).toBe("interview_failed");
     expect(fake.db.turns).toHaveLength(1);
-    expect(interview().status).toBe("in_progress");
+    expect(interview().status).toBe("failed");
   });
 });

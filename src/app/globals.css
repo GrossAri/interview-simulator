@@ -1,26 +1,79 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* dark: classes only apply under a .dark class, which the app never sets: one light theme, whatever the OS uses. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* One dark theme (Avi, Dec 17: always dark): warm paper background, ink text and buttons, one teal accent, a serif for page titles.
+   The call stage on the interview screen is dark on purpose, like a video call. No gradients or glows. */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-code);
+  --font-display: var(--font-title);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Palette (Avi, Dec 17): paper, ink, and three accents. Sharp corners: only avatars and dots are round. */
+@theme {
+  --color-paper: #161b22;
+  --color-sheet: #1c222b;
+  --color-ink: #f2efe8;
+  --color-amber: #e0a63a;
+  --color-navy: #8fb3d6;
+  --color-sage: #6fbf94;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+}
+
+html {
+  color-scheme: dark;
+  background: #161b22;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: #f2efe8;
+  background: #161b22;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Shared styles, as Tailwind v4 utilities so they combine with other classes. */
+/* Surfaces are set apart by tone, not outlines. */
+@utility card {
+  @apply rounded-sm bg-[#1e252f];
+}
+@utility card-pad {
+  @apply p-5 sm:p-6;
+}
+@utility eyebrow {
+  @apply font-mono text-[11px] tracking-[0.12em] text-navy uppercase;
+}
+@utility page-title {
+  @apply relative pb-4 font-display text-[2.6rem] leading-[1.05] font-semibold tracking-tight [font-variation-settings:"SOFT"_50] text-ink after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-14 after:bg-amber sm:text-5xl;
+}
+/* A highlighter stroke behind a word or two. */
+@utility marker {
+  @apply bg-[linear-gradient(transparent_58%,rgb(217_155_38/0.55)_58%,rgb(217_155_38/0.55)_92%,transparent_92%)] px-1;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-ink text-paper hover:bg-navy;
+}
+@utility btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 border border-ink/30 bg-transparent text-ink hover:border-ink hover:bg-sheet;
+}
+@utility btn-danger {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-[#c2513f] text-[#fff] hover:bg-[#d4604d];
+}
+@utility btn-success {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 bg-sage text-paper hover:bg-[#85cda6];
+}
+@utility field {
+  @apply w-full rounded-lg border border-ink/25 bg-sheet px-3.5 py-2.5 text-ink placeholder:text-ink/40 focus:border-ink focus:ring-2 focus:ring-amber/30 focus:outline-none;
+}
+@utility pill {
+  @apply inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 font-mono text-[10.5px] tracking-wide whitespace-nowrap uppercase;
 }

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { startInterview } from "./actions";
+import JobDescriptionField from "./JobDescriptionField";
 
 // Supported: current Chrome, Edge and Safari on a laptop or desktop (Failure cases).
 // Unsupported when on a phone or tablet, on Firefox, or when a feature the interview needs is missing.
@@ -38,7 +39,10 @@ type Mic =
 const SPEECH_RMS = 0.02; // above this counts as voice
 const HEARD_MS = 500; // this much voice proves the mic works (S4)
 
-export default function SetupForm() {
+// capReached: null, or the reset time when today's limit is used up (A3).
+// debugAvailable: staff on localhost may start a debug interview (no microphone, typed answers).
+export default function SetupForm({ capReached, debugAvailable }: { capReached: string | null; debugAvailable: boolean }) {
+  const [debug, setDebug] = useState(false);
   // undefined on the server and during hydration; null = supported; string = why not.
   const problem = useSyncExternalStore<string | null | undefined>(noSubscribe, browserProblem, () => undefined);
 
@@ -112,122 +116,173 @@ export default function SetupForm() {
   }
 
   const supported = problem === null;
-  const canStart = supported && mic.state === "heard" && !pending;
+  const canStart = supported && (mic.state === "heard" || debug) && !pending && !capReached;
+
+  const micText: Record<Mic["state"], string> = {
+    idle: "Click Test microphone, allow it, and say a few words.",
+    asking: "Waiting for you to allow the microphone…",
+    listening: "Listening… say a few words.",
+    heard: "We can hear you.",
+    blocked: "The microphone is blocked.",
+    missing: "No microphone was found.",
+    error: "The microphone check failed.",
+  };
 
   return (
-    <form action={formAction} className="mt-6 flex flex-col gap-6">
-      {problem && (
-        <div role="alert" className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900">
-          <p className="font-semibold">This browser is not supported.</p>
-          <p className="mt-1">{problem}</p>
-          <p className="mt-1">Use a current version of Chrome, Edge or Safari on a laptop or desktop computer.</p>
-        </div>
-      )}
-
-      <fieldset>
-        <legend className="font-medium">Interview type</legend>
-        <p className="mt-1 text-zinc-700">Behavioral</p>
-      </fieldset>
-
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">
-          Target role <span className="font-normal text-zinc-500">(optional)</span>
-        </span>
-        <input
-          name="target_role"
-          maxLength={100}
-          placeholder="For example: Software intern"
-          className="rounded-md border px-3 py-2"
-        />
-      </label>
-
-      <fieldset>
-        <legend className="font-medium">Length</legend>
-        <div className="mt-1 flex gap-6">
-          <label className="flex items-center gap-2">
-            <input type="radio" name="length" value="short" /> Short (3 questions)
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="length" value="standard" defaultChecked /> Standard (5 questions)
-          </label>
-        </div>
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-3">
-        <legend className="font-medium">Microphone check</legend>
-        <p className="text-zinc-600">Click the button, allow the microphone, and say a few words.</p>
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={testMicrophone}
-            disabled={!supported || mic.state === "asking"}
-            className="rounded-md border px-4 py-2 disabled:opacity-50"
-          >
-            {mic.state === "idle" ? "Test microphone" : "Test again"}
-          </button>
-          <div
-            className="h-3 w-48 overflow-hidden rounded-full bg-zinc-200"
-            role="meter"
-            aria-label="Microphone level"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(level * 100)}
-          >
-            <div className="h-full bg-green-600" style={{ width: `${level * 100}%` }} />
-          </div>
-        </div>
-        {mic.state === "asking" && <p className="text-zinc-600">Waiting for you to allow the microphone…</p>}
-        {mic.state === "listening" && <p className="text-zinc-600">Listening… say a few words.</p>}
-        {mic.state === "heard" && <p className="font-medium text-green-700">We can hear you ✓</p>}
-        {mic.state === "blocked" && (
-          <div role="alert" className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900">
-            <p className="font-semibold">The microphone is blocked. The interview cannot start without it.</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
-              <li>
-                <b>Chrome or Edge:</b> click the icon at the left of the address bar, open Site settings (or
-                Permissions), set Microphone to Allow, then reload this page.
-              </li>
-              <li>
-                <b>Safari:</b> in the menu bar choose Safari, then Settings for this website, set Microphone to
-                Allow, then reload this page.
-              </li>
-              <li>
-                Still blocked? Check your computer&apos;s settings. Windows: Settings, Privacy &amp; security,
-                Microphone. Mac: System Settings, Privacy &amp; Security, Microphone. Allow your browser.
-              </li>
-            </ul>
+    <form action={formAction} className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="flex flex-col gap-6">
+        {problem && (
+          <div role="alert" className="card card-pad border-red-200 bg-[#c2513f]/15 text-[#f08a78]">
+            <p className="font-semibold">This browser is not supported.</p>
+            <p className="mt-1">{problem}</p>
+            <p className="mt-1">Use a current version of Chrome, Edge or Safari on a laptop or desktop computer.</p>
           </div>
         )}
-        {mic.state === "missing" && (
-          <p role="alert" className="text-red-800">
-            No microphone was found. Plug one in (or turn it on), then click Test again.
-          </p>
-        )}
-        {mic.state === "error" && (
-          <p role="alert" className="text-red-800">
-            The microphone check failed: {mic.message} Fix it, then click Test again.
-          </p>
-        )}
-      </fieldset>
 
-      {result?.error && (
-        <p role="alert" className="text-red-800">
-          {result.error}
-        </p>
-      )}
+        <section className="card card-pad">
+          <p className="eyebrow">Step 1 · The job</p>
+          <h2 className="mt-1 text-lg font-semibold text-ink">What are you interviewing for?</h2>
+          <div className="mt-5 flex flex-col gap-5">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">
+                Target role <span className="font-normal text-ink/55">(optional)</span>
+              </span>
+              <input name="target_role" maxLength={100} placeholder="For example: Software engineering intern" className="field" />
+            </label>
+            <JobDescriptionField />
+          </div>
+        </section>
 
-      <div>
-        <button
-          type="submit"
-          disabled={!canStart}
-          className="rounded-md bg-black px-6 py-3 text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Starting…" : "Start interview"}
-        </button>
-        {!canStart && !pending && supported && (
-          <p className="mt-2 text-sm text-zinc-500">Start unlocks once the microphone check hears you.</p>
-        )}
+        <section className="card card-pad">
+          <p className="eyebrow">Step 2 · Length</p>
+          <h2 className="mt-1 text-lg font-semibold text-ink">How long should it be?</h2>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {[
+              ["short", "Short", "3 questions · about 10 minutes", false],
+              ["standard", "Standard", "5 questions · about 20 minutes", true],
+            ].map(([value, title, sub, checked]) => (
+              <label
+                key={value as string}
+                className="flex cursor-pointer items-start gap-3 rounded-xl bg-sheet/70 p-4 transition hover:border-ink/25 has-[:checked]:border-ink has-[:checked]:bg-amber/10"
+              >
+                <input type="radio" name="length" value={value as string} defaultChecked={checked as boolean} className="mt-1 accent-[#161b22]" />
+                <span>
+                  <span className="block font-semibold text-ink">{title}</span>
+                  <span className="text-sm text-ink/55">{sub}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <section className="card card-pad">
+          <p className="eyebrow">Step 3 · Microphone</p>
+          <h2 className="mt-1 text-lg font-semibold text-ink">Make sure we can hear you</h2>
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={testMicrophone}
+              disabled={!supported || mic.state === "asking"}
+              className="btn-secondary"
+            >
+              {mic.state === "idle" ? "Test microphone" : "Test again"}
+            </button>
+            <div
+              className="h-2.5 w-56 overflow-hidden rounded-full bg-ink/10"
+              role="meter"
+              aria-label="Microphone level"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(level * 100)}
+            >
+              <div className="h-full rounded-full bg-sage transition-[width] duration-75" style={{ width: `${level * 100}%` }} />
+            </div>
+            <span
+              className={`text-sm ${mic.state === "heard" ? "font-medium text-sage" : ["blocked", "missing", "error"].includes(mic.state) ? "text-[#f08a78]" : "text-ink/55"}`}
+            >
+              {mic.state === "heard" && "✓ "}
+              {micText[mic.state]}
+            </span>
+          </div>
+          {mic.state === "blocked" && (
+            <div role="alert" className="mt-4 rounded-xl bg-[#c2513f]/15 p-4 text-sm text-[#f08a78]">
+              <p className="font-semibold">The interview cannot start without the microphone. To allow it:</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                <li>
+                  <b>Chrome or Edge:</b> click the icon at the left of the address bar, open Site settings (or
+                  Permissions), set Microphone to Allow, then reload this page.
+                </li>
+                <li>
+                  <b>Safari:</b> in the menu bar choose Safari, then Settings for this website, set Microphone to
+                  Allow, then reload this page.
+                </li>
+                <li>
+                  Still blocked? Check your computer&apos;s settings. Windows: Settings, Privacy &amp; security,
+                  Microphone. Mac: System Settings, Privacy &amp; Security, Microphone. Allow your browser.
+                </li>
+              </ul>
+            </div>
+          )}
+          {mic.state === "missing" && (
+            <p role="alert" className="mt-3 text-sm text-[#f08a78]">
+              Plug a microphone in (or turn it on), then click Test again.
+            </p>
+          )}
+          {mic.state === "error" && (
+            <p role="alert" className="mt-3 text-sm text-[#f08a78]">
+              {mic.message} Fix it, then click Test again.
+            </p>
+          )}
+        </section>
       </div>
+
+      <aside className="card card-pad flex flex-col gap-5 lg:sticky lg:top-24">
+        <div>
+          <span className="pill border-ink/25 bg-paper text-ink/80">Behavioral interview</span>
+          <h2 className="mt-3 text-lg font-semibold text-ink">What to expect</h2>
+          <ul className="mt-3 space-y-2.5 text-sm text-ink/70">
+            {[
+              "The interviewer speaks each question, then you answer out loud.",
+              "Take your time: pauses never cut you off. Press Done answering (or Space) when you finish.",
+              "It may ask a follow-up about what you said.",
+              "Up to 3 minutes per answer. You can end at any time.",
+              "Your report is ready about a minute after you finish.",
+            ].map((t) => (
+              <li key={t} className="flex gap-2">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sage" />
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {debugAvailable && (
+          <label className="flex items-start gap-2 rounded-sm bg-amber/10 p-3 text-xs text-amber">
+            <input type="checkbox" name="debug" value="1" checked={debug} onChange={(e) => setDebug(e.target.checked)} className="mt-0.5" />
+            Debug interview (staff, localhost only): no microphone, no voice, typed answers.
+          </label>
+        )}
+
+        {result?.error && (
+          <p role="alert" className="rounded-xl bg-[#c2513f]/15 p-3 text-sm text-[#f08a78]">
+            {result.error}
+          </p>
+        )}
+
+        <div>
+          <button type="submit" disabled={!canStart} className="btn-primary w-full py-3 text-base">
+            {pending ? "Starting…" : "Start interview"}
+          </button>
+          {capReached && (
+            <p role="alert" className="mt-2 text-sm font-medium text-[#f08a78]">
+              You have used all of today&apos;s interviews. {capReached}.
+            </p>
+          )}
+          {!canStart && !pending && supported && !capReached && (
+            <p className="mt-2 text-center text-xs text-ink/55">Start unlocks once the microphone check hears you.</p>
+          )}
+        </div>
+      </aside>
     </form>
   );
 }

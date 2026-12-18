@@ -1,5 +1,6 @@
 import { getAccount } from "@/lib/auth";
 import { speak } from "@/lib/ai";
+import { failInterview } from "@/lib/lifecycle";
 import { getOwnInterview, isUuid } from "@/lib/interviews";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,10 +28,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/turns/[turnId]/
     const audio = await speak({ text: turn.question_text, interviewId: turn.interview_id, turnId: turn.id });
     return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
   } catch (e) {
-    console.error("Speech failed", e);
-    return Response.json(
-      { error: "The interviewer's voice could not be produced just now (the AI service failed)." },
-      { status: 502 },
-    );
+    console.error("Speech failed twice", e);
+    return failInterview(turn.interview_id, "The interviewer's voice could not be produced");
   }
 }
