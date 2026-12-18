@@ -10,8 +10,9 @@ export default async function SignedInShell({ children, wide = false }: { childr
   const initial = (account.name ?? account.email ?? "?").trim().charAt(0).toUpperCase();
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-20 border-b border-fg/15 bg-canvas/90 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
+      {/* Full width (no max width), so the profile sits at the far right edge at any window size. */}
+      <header className="sticky top-0 z-20 border-b border-edge bg-canvas/60 backdrop-blur-lg">
+        <div className="flex h-14 w-full items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <Link href="/setup" className="flex items-center gap-2.5 font-semibold text-fg">
             <Logo size={30} />
             <span className="hidden sm:inline">Interview Simulator</span>
@@ -26,7 +27,7 @@ export default async function SignedInShell({ children, wide = false }: { childr
               {initial}
             </span>
             <form action="/auth/signout" method="post">
-              <button className="rounded-lg px-2 py-1.5 text-sm whitespace-nowrap text-fg/55 hover:bg-fg/[0.05] hover:text-fg">Sign out</button>
+              <button className="btn-ghost px-3 py-1.5 text-sm whitespace-nowrap">Sign out</button>
             </form>
           </div>
         </div>
