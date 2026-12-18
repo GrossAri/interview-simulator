@@ -44,7 +44,7 @@ function analyserLevel(analyser: AnalyserNode | null, buf: { current: Float32Arr
 }
 
 const TILE =
-  "relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-slate-800/80 to-slate-950 ring-1 ring-white/10 shadow-xl shadow-black/30";
+  "relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl sm:aspect-auto sm:h-full sm:min-h-64 bg-gradient-to-br from-slate-800/80 to-slate-950 ring-1 ring-white/10 shadow-xl shadow-black/30";
 const NAME = "absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white";
 
 export function InterviewerTile({
@@ -65,14 +65,14 @@ export function InterviewerTile({
       <div ref={ring} className="relative flex items-center justify-center" style={{ ["--level" as string]: 0 }}>
         {/* Voice rings: grow and fade with the interviewer's loudness. */}
         <span
-          className="absolute h-28 w-28 rounded-full bg-sky-400/25 transition-transform duration-75 sm:h-36 sm:w-36"
+          className="absolute h-32 w-32 rounded-full bg-sky-400/25 transition-transform duration-75 sm:h-44 sm:w-44"
           style={{ transform: "scale(calc(1 + var(--level) * 0.9))" }}
         />
         <span
-          className="absolute h-28 w-28 rounded-full border-2 border-sky-300/60 transition-transform duration-75 sm:h-36 sm:w-36"
+          className="absolute h-32 w-32 rounded-full border-2 border-sky-300/60 transition-transform duration-75 sm:h-44 sm:w-44"
           style={{ transform: "scale(calc(1 + var(--level) * 0.45))" }}
         />
-        <div className="relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-3xl font-semibold text-white shadow-lg sm:h-36 sm:w-36 sm:text-4xl">
+        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-3xl font-semibold text-white shadow-lg sm:h-44 sm:w-44 sm:text-4xl">
           AI
         </div>
       </div>

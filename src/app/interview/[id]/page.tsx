@@ -22,19 +22,22 @@ export default async function Interview({ params, searchParams }: PageProps<"/in
 
   return (
     <SignedInShell wide>
-      <p className="text-sm text-zinc-500 dark:text-zinc-300">
-        Behavioral interview
-        {interview.target_role && ` · ${interview.target_role}`} · {QUESTION_COUNT[interview.length]} questions
-      </p>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="pill border-indigo-400/30 bg-indigo-400/10 text-indigo-200">Behavioral interview</span>
+        {interview.target_role && <span className="pill border-white/10 bg-white/5 text-slate-300">{interview.target_role}</span>}
+        <span className="pill border-white/10 bg-white/5 text-slate-300">{QUESTION_COUNT[interview.length]} questions</span>
+        {interview.job_description && <span className="pill border-emerald-400/30 bg-emerald-400/10 text-emerald-300">Job description ✓</span>}
+        {debug && <span className="pill border-amber-400/40 bg-amber-400/10 text-amber-300">Debug</span>}
+      </div>
       {interview.status === "in_progress" ? (
         <InterviewClient interviewId={interview.id} debug={debug} />
       ) : (
-        <p className="mt-6 text-zinc-800 dark:text-zinc-100">
-          This interview has ended ({ENDED[interview.status] ?? interview.status}). Your saved answers are kept.{" "}
-          <Link href={`/report/${interview.id}`} className="underline">
-            Open the report
+        <div className="card card-pad mx-auto mt-10 max-w-xl text-center">
+          <p className="text-slate-200">This interview has ended ({ENDED[interview.status] ?? interview.status}). Your saved answers are kept.</p>
+          <Link href={`/report/${interview.id}`} className="btn-primary mt-4">
+            Open the report →
           </Link>
-        </p>
+        </div>
       )}
     </SignedInShell>
   );

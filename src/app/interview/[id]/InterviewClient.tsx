@@ -511,12 +511,12 @@ export default function InterviewClient({ interviewId, debug = false }: { interv
   };
 
   return (
-    <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="mt-4 grid gap-5 lg:h-[calc(100vh-10rem)] lg:min-h-[34rem] lg:grid-cols-[minmax(0,1fr)_24rem]">
       <KeyboardDone active={phase === "recording"} onDone={finish} />
 
       {/* The call: two tiles and a control bar. */}
-      <div className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <div className="flex min-h-0 flex-col gap-4">
+        <div className="grid min-h-0 flex-1 gap-4 sm:grid-cols-2">
           <InterviewerTile
             analyser={speakAnalyser}
             speaking={phase === "speaking"}
@@ -586,7 +586,7 @@ export default function InterviewClient({ interviewId, debug = false }: { interv
       </div>
 
       {/* Side panel: progress and the conversation, both speakers. */}
-      <aside className="card flex max-h-[calc(100vh-8rem)] min-h-[28rem] flex-col overflow-hidden">
+      <aside className="card flex min-h-[28rem] flex-col overflow-hidden lg:min-h-0">
         <div className="border-b border-white/10 p-4">
           <div className="flex items-center justify-between">
             <p className="eyebrow">
