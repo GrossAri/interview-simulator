@@ -72,7 +72,7 @@ export function InterviewerTile({
           className="absolute h-32 w-32 rounded-full border-2 border-white/40 transition-transform duration-75 sm:h-44 sm:w-44"
           style={{ transform: "scale(calc(1 + var(--level) * 0.45))" }}
         />
-        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-navy text-3xl font-display font-medium text-[#fff] sm:h-44 sm:w-44 sm:text-4xl">
+        <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-navy text-3xl font-display font-medium text-paper sm:h-44 sm:w-44 sm:text-4xl">
           AI
         </div>
       </div>
@@ -146,7 +146,7 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
       />
       {cam !== "on" && (
         <div className="flex flex-col items-center gap-1.5 text-ink/45">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-sage text-base font-semibold text-[#fff] sm:h-14 sm:w-14">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-sage text-base font-semibold text-paper sm:h-14 sm:w-14">
             You
           </div>
           <p className="hidden px-3 text-center text-[11px] sm:block">

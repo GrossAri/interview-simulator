@@ -48,7 +48,7 @@ export default function SignIn({ searchParams }: PageProps<"/">) {
         {/* A still of the call screen */}
         <div className="card relative overflow-hidden p-4" aria-hidden>
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-ink">
+            <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-[#0d1117]">
               <div className="relative flex items-center justify-center">
                 
                 <span className="flex h-20 w-20 items-center justify-center rounded-full bg-ink text-2xl font-semibold text-[#fff]">
@@ -56,7 +56,7 @@ export default function SignIn({ searchParams }: PageProps<"/">) {
                 </span>
               </div>
             </div>
-            <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-ink">
+            <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-[#0d1117]">
               <span className="flex h-20 w-20 items-center justify-center rounded-full bg-sage text-xl font-semibold text-[#fff]">
                 You
               </span>

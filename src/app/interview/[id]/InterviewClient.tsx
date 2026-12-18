@@ -684,8 +684,8 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
   return (
     <div className={`flex gap-2.5 ${mine ? "flex-row-reverse" : ""}`}>
       <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-[#fff] ${
-          mine ? "bg-sage" : "bg-ink"
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-paper ${
+          mine ? "bg-sage" : "bg-navy"
         }`}
       >
         {mine ? "You" : "AI"}
