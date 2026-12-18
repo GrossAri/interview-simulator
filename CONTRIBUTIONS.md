@@ -18,6 +18,8 @@ tested what it wrote, and decided what went in. The work is listed by owner belo
   - Recording an answer, then server-side speech-to-text with word timestamps.
   - Follow-ups that use the answer, the next questions, and End interview.
   - The AI call helper that logs every call.
+- **Dark glass theme** (issue #33, from PR #34): a restyle of the whole app in four parts, built on the shared
+  design tokens. Glass becomes the default, with Geist fonts, a cyan accent and pill buttons.
 - **Fix:** a silent answer was saved as "… …" instead of "nothing transcribed" (PR #15). A further fix rejects text
   that Whisper invents from silence (PR #16).
 
