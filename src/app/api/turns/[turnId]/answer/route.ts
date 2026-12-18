@@ -113,7 +113,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
   }
 
   // Nothing transcribed: never save an empty answer (Failure cases).
-  if (!stt.text || stt.words.length === 0 || isPromptEcho(stt.text, stt.prompt)) {
+  if (!hasSpeech(stt.text) || stt.words.length === 0 || isPromptEcho(stt.text, stt.prompt)) {
     return fail(422, "We couldn't hear an answer. Please answer again.", "nothing_transcribed");
   }
 
@@ -158,6 +158,11 @@ export async function POST(req: Request, ctx: RouteContext<"/api/turns/[turnId]/
 
 function firstWordStart(words: Word[]): number {
   return Math.max(0, Math.min(...words.map((w) => w.start)));
+}
+
+// On silence whisper can return only dots or an ellipsis ("… …"). An answer needs at least one letter or digit.
+function hasSpeech(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text);
 }
 
 // On silence whisper sometimes returns its own prompt. Treat that as nothing transcribed.
