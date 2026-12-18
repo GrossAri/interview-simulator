@@ -55,7 +55,7 @@ export default function InterviewReplay({ chapters }: { chapters: Chapter[] }) {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[16rem_1fr]">
-        <ol className="flex max-h-[28rem] flex-col gap-1 overflow-y-auto pr-1">
+        <ol className="hidden max-h-[28rem] flex-col gap-1 overflow-y-auto pr-1 lg:flex">
           {chapters.map((c, i) => (
             <li key={c.id}>
               <button

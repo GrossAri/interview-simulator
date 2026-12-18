@@ -12,7 +12,7 @@ export const maxDuration = 60;
 
 const MAX_BYTES = 25 * 1024 * 1024; // the bucket's and the speech-to-text limit
 const MAX_RECORDING_MS = 185_000; // the turn ends at 3:00; a little slack for the browser's clock
-const AUDIO_TYPES: Record<string, string> = { "audio/webm": "webm", "audio/mp4": "mp4" }; // Chrome/Edge, Safari
+const AUDIO_TYPES: Record<string, string> = { "audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg" }; // Chrome/Edge, Safari, Firefox
 
 const fail = (status: number, error: string, code?: string) => Response.json({ error, code }, { status });
 

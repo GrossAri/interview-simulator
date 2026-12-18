@@ -146,7 +146,7 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
       />
       {cam !== "on" && (
         <div className="flex flex-col items-center gap-1.5 text-ink/45">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-sage text-base font-semibold text-paper sm:h-14 sm:w-14">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sage text-xs sm:text-base font-semibold text-paper sm:h-14 sm:w-14">
             You
           </div>
           <p className="hidden px-3 text-center text-[11px] sm:block">
@@ -157,15 +157,15 @@ export function SelfTile({ level, recording, camera = true }: { level: RefObject
         </div>
       )}
       {recording && (
-        <span className="absolute top-2 left-2 flex items-center gap-1 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-[#fff]">
+        <span className="absolute top-1.5 left-1.5 flex items-center gap-1 rounded bg-red-600 px-1 py-0.5 text-[9px] sm:px-1.5 sm:text-[10px] font-semibold text-[#fff]">
           <span className="h-2 w-2 animate-pulse rounded-full bg-sheet" /> REC
         </span>
       )}
-      <span className={NAME}>You</span>
+      <span className={`${NAME} hidden sm:block`}>You</span>
       <button
         type="button"
         onClick={toggle}
-        className="absolute right-2 bottom-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-[#fff] hover:bg-black/80"
+        className="absolute right-2 bottom-2 hidden rounded sm:block bg-black/60 px-1.5 py-0.5 text-[10px] text-[#fff] hover:bg-black/80"
         title="The camera is only shown to you. It is never recorded or uploaded."
       >
         {wanted ? "Camera off" : "Camera on"}

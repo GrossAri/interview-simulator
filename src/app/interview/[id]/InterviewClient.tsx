@@ -550,7 +550,7 @@ export default function InterviewClient({
               caption={null}
             />
           </div>
-          <div className="absolute top-4 right-4 w-40 sm:w-56 xl:w-72">
+          <div className="absolute top-3 right-3 w-24 sm:top-4 sm:right-4 sm:w-56 xl:w-72">
             <div className="aspect-video">
               <SelfTile level={recorder.level} recording={phase === "recording"} camera={!debug} />
             </div>
@@ -563,7 +563,7 @@ export default function InterviewClient({
             {speaker || "\u00a0"}
           </span>
           <button onClick={finish} disabled={phase !== "recording"} title="Shortcut: Space" className="btn-success px-6 py-3">
-            Done answering <kbd className="rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal">Space</kbd>
+            Done answering <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal sm:inline">Space</kbd>
           </button>
           <button onClick={endInterview} disabled={phase === "ending"} className="btn-danger py-3">
             {phase === "ending" ? "Ending…" : "End interview"}

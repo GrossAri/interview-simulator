@@ -12,7 +12,7 @@ export const LIMIT_MS = 180_000; // 3:00: the turn ends (I6)
 
 
 // Chrome/Edge record webm (opus), Safari records mp4. The server accepts both.
-const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", "audio/ogg"]; // Chrome/Edge, Safari, Firefox
 const BITS_PER_SECOND = 64_000; // 3 minutes is about 1.4 MB, well under Vercel's 4.5 MB request limit
 
 export type MicResult = "ok" | "blocked" | "missing" | "error";
