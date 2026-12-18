@@ -24,7 +24,7 @@ const PRICES = {
   [TRANSCRIBE_MODEL]: { perMinute: 0.006 },
 } as const;
 
-type Step = "question" | "follow_up" | "transcription" | "speech" | "report" | "job_check"; // job_check: migration 006
+type Step = "question" | "follow_up" | "transcription" | "speech" | "report" | "job_check" | "closing"; // job_check: 006, closing: 007
 
 type LogMeta = {
   step: Step;

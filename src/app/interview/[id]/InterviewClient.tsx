@@ -14,13 +14,15 @@ import {
 type Question = {
   turnId: string;
   position: number;
-  kind: "question" | "follow_up";
+  kind: "question" | "follow_up" | "your_questions"; // your_questions: "any questions for me?" (migration 007)
   questionNumber: number; // which main question this turn belongs to
   followUp: number; // 0 for a main question, else 1 or 2
   total: number;
   questionText: string;
 };
-type QuestionReply = ({ done: false } & Question) | { done: true; status: string };
+type QuestionReply =
+  | ({ done: false } & Question)
+  | { done: true; status: string; closing?: { turnId: string; text: string } }; // closing: the answer to "any questions?"
 // One line of the on-screen conversation: what the interviewer said, and the user's saved answers.
 // What the interviewer says when the questions run out (public/closing.mp3 is this line in the same voice).
 const CLOSING =
@@ -91,6 +93,7 @@ export default function InterviewClient({
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
   const [endedStatus, setEndedStatus] = useState<string | null>(null);
+  const [closingText, setClosingText] = useState<string | null>(null); // the interviewer's last words, if made for this interview
   const retry = useRef<() => void>(() => {}); // what Try again does for the current failure
   const audioCtx = useRef<AudioContext | null>(null); // one for the whole interview
   const questionAudio = useRef<AudioBuffer | null>(null); // this turn's voice, decoded once, replayed from memory
@@ -296,9 +299,19 @@ export default function InterviewClient({
         releaseMic();
         releaseAudio();
         setEndedStatus(reply.status);
+        setClosingText(reply.closing?.text ?? null);
         setPhase("ended");
-        // The interviewer closes the interview out loud (a fixed line, recorded once in the same voice).
-        if (reply.status === "completed" && !debug) new Audio("/closing.mp3").play().catch(() => {});
+        if (reply.status !== "completed" || debug) return;
+        // The interviewer closes out loud: their answer to the candidate's questions when there is one,
+        // otherwise a fixed line recorded once in the same voice. A voice failure only skips the sound.
+        if (reply.closing) {
+          fetch(`/api/turns/${reply.closing.turnId}/speech?part=reply`)
+            .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+            .then((b) => new Audio(URL.createObjectURL(b)).play())
+            .catch(() => new Audio("/closing.mp3").play().catch(() => {}));
+        } else {
+          new Audio("/closing.mp3").play().catch(() => {});
+        }
         return;
       }
       stopPlayback();
@@ -526,7 +539,7 @@ export default function InterviewClient({
         </h2>
         {endedStatus === "completed" && (
           <p className="mx-auto mt-4 max-w-md rounded-sm bg-ink/[0.05] px-4 py-3 text-left text-ink/80 italic">
-            “{CLOSING}”
+            “{closingText ?? CLOSING}”
           </p>
         )}
         <p className="mt-2 text-ink/70">
@@ -626,7 +639,11 @@ export default function InterviewClient({
         <div className="border-b border-ink/15 p-4">
           <div className="flex items-center justify-between">
             <p className="eyebrow">
-              {question ? `Question ${question.questionNumber} of ${question.total}` : "Starting"}
+              {!question
+                ? "Starting"
+                : question.kind === "your_questions"
+                  ? "Your questions"
+                  : `Question ${question.questionNumber} of ${question.total}`}
               {question && question.followUp > 0 && <span className="text-sage"> · follow-up</span>}
             </p>
             <p className="text-xs text-ink/55">Transcript</p>

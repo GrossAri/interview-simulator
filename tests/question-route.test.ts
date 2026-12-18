@@ -27,13 +27,13 @@ function signIn(id: string | null, noticeAccepted = true) {
 }
 
 let pos = 0;
-function turn(kind: "question" | "follow_up", transcript: string | null = `answer ${pos + 1}`): Row {
+function turn(kind: "question" | "follow_up" | "your_questions", transcript: string | null = `answer ${pos + 1}`): Row {
   pos++;
   return { id: `turn-${pos}`, interview_id: INTERVIEW, position: pos, kind, question_text: `${kind} text ${pos}`, transcript };
 }
-function withTurns(...kinds: ("q" | "f")[]) {
+function withTurns(...kinds: ("q" | "f" | "y")[]) {
   pos = 0;
-  fake.db.turns = kinds.map((k) => turn(k === "q" ? "question" : "follow_up"));
+  fake.db.turns = kinds.map((k) => turn(k === "q" ? "question" : k === "f" ? "follow_up" : "your_questions"));
 }
 
 function model(action: string, text = "You said 30 percent. How did you measure it?") {
@@ -166,23 +166,52 @@ describe("follow-ups (I3, check 4)", () => {
 });
 
 describe("the end (I7)", () => {
-  it("last main question with two follow-ups: completed, no AI call", async () => {
+  it("last main question with two follow-ups: asks for the candidate's questions, no AI call", async () => {
     withTurns("q", "f", "q", "f", "q", "f", "f");
     const { status, body } = await post();
     expect(status).toBe(200);
-    expect(body).toEqual({ done: true, status: "completed" });
+    expect(body).toMatchObject({ done: false, kind: "your_questions" });
+    expect(body.questionText).toMatch(/any questions for me/);
     expect(generateText).not.toHaveBeenCalled();
-    expect(interview().status).toBe("completed");
-    expect(interview().ended_at).toBeTruthy();
+    expect(interview().status).toBe("in_progress");
   });
 
-  it("last main question with one follow-up: the model may end it", async () => {
+  it("last main question with one follow-up: the model may end it, then the candidate's questions", async () => {
     withTurns("q", "f", "q", "f", "q", "f");
     model("end", "Thank you, that is the end of the interview.");
     const { body } = await post();
     expect(lastCall().jsonSchema?.schema).toMatchObject({ properties: { action: { enum: ["follow_up", "end"] } } });
+    expect(body).toMatchObject({ done: false, kind: "your_questions" });
+    expect(fake.db.turns).toHaveLength(7);
+  });
+
+  it("the candidate's questions answered: the interviewer replies, saves it, and the interview completes", async () => {
+    withTurns("q", "f", "q", "f", "q", "f", "f", "y");
+    vi.mocked(generateText).mockResolvedValue({ text: "Good question. Thank you for your time today.", logId: "log-9" });
+    const { status, body } = await post();
+    expect(status).toBe(200);
+    expect(lastCall().step).toBe("closing");
+    expect(lastCall().promptVersion).toBe("interviewer-closing.v1");
+    expect(body).toMatchObject({ done: true, status: "completed", closing: { turnId: "turn-8" } });
+    expect(fake.db.turns.at(-1)?.reply_text).toBe("Good question. Thank you for your time today.");
+    expect(interview().status).toBe("completed");
+  });
+
+  it("the closing reply failing still completes the interview, with no closing claimed", async () => {
+    withTurns("q", "f", "q", "f", "q", "f", "f", "y");
+    vi.mocked(generateText).mockRejectedValue(new Error("timeout"));
+    const { status, body } = await post();
+    expect(status).toBe(200);
     expect(body).toEqual({ done: true, status: "completed" });
-    expect(fake.db.turns).toHaveLength(6);
+    expect(interview().status).toBe("completed");
+  });
+
+  it("the candidate's questions are asked once", async () => {
+    withTurns("q", "f", "q", "f", "q", "f", "y");
+    fake.db.turns.at(-1)!.transcript = null; // asked, not answered yet: the same turn comes back
+    const { body } = await post();
+    expect(body).toMatchObject({ done: false, kind: "your_questions", turnId: "turn-7" });
+    expect(fake.db.turns).toHaveLength(7);
   });
 
   it("a model answer outside the allowed actions is a failure, nothing saved", async () => {

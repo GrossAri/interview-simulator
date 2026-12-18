@@ -14,7 +14,7 @@ import type { VoiceSummary } from "./voice";
 export type ViewTurn = {
   id: string;
   position: number;
-  kind: "question" | "follow_up";
+  kind: "question" | "follow_up" | "your_questions"; // your_questions: "any questions for me?" (migration 007)
   question_text: string;
   transcript: string | null;
   audio_path: string | null;
@@ -22,6 +22,7 @@ export type ViewTurn = {
   time_to_start_ms: number | null;
   answered_at: string | null;
   voice?: VoiceSummary | null; // extra; absent until migration 005 is run
+  reply_text?: string | null; // your_questions turns: the interviewer's answer (migration 007)
   words?: Word[] | null; // word timestamps from speech-to-text (for the highlighted transcript and player)
   audioUrl: string | null;
 };
