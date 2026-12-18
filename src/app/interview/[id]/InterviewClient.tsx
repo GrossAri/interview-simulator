@@ -582,7 +582,7 @@ export default function InterviewClient({
         </div>
 
         {phase === "recording" && warn && (
-          <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900">
+          <p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-900">
             30 seconds left. Wrap up your answer. It will be saved automatically at 3:00.
           </p>
         )}
@@ -595,7 +595,7 @@ export default function InterviewClient({
           </div>
         )}
         {phase === "repeat" && (
-          <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
+          <div role="alert" className="rounded-xl bg-amber-50 p-4 text-amber-900">
             <p>We couldn&apos;t hear an answer. Please answer again. The question will play once more first.</p>
             <button onClick={() => question && ask(question)} className="btn-secondary mt-3">
               Answer again
@@ -603,7 +603,7 @@ export default function InterviewClient({
           </div>
         )}
         {phase === "interviewFailed" && (
-          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">
+          <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">
             <p className="font-semibold">The interview could not continue.</p>
             <p className="mt-1">{error}</p>
             <Link href="/history" className="btn-secondary mt-3">
@@ -612,7 +612,7 @@ export default function InterviewClient({
           </div>
         )}
         {(phase === "failed" || phase === "micError") && (
-          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">
+          <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">
             <p>{error}</p>
             <button onClick={() => retry.current()} className="btn-secondary mt-3">
               Try again
@@ -704,7 +704,7 @@ function Bubble({ who, text, live = false }: { who: "interviewer" | "you"; text:
       <div
         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
           mine
-            ? `rounded-tr-sm bg-sage/10 text-ink border border-sage/30 ${live ? "border border-dashed border-sage/40" : ""}`
+            ? `rounded-tr-sm bg-sage/10 text-ink ${live ? "opacity-70" : ""}`
             : "rounded-tl-sm bg-ink/[0.05] text-ink"
         }`}
       >

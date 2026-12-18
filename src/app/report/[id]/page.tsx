@@ -82,7 +82,7 @@ export default async function Report({ params }: PageProps<"/report/[id]">) {
           <h2 className="mt-1 text-2xl font-bold text-ink">Top 3 things to fix</h2>
           <ol className="mt-5 grid gap-4 md:grid-cols-3">
             {report.top_fixes.map((f, i) => (
-              <li key={i} className="flex flex-col gap-2 rounded-xl border border-ink/15 bg-paper p-4">
+              <li key={i} className="flex flex-col gap-2 rounded-xl bg-paper p-4">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage text-sm font-bold text-white">
                   {i + 1}
                 </span>

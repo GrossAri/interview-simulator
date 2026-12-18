@@ -50,7 +50,7 @@ export default function ReportGenerator({ interviewId }: { interviewId: string }
     );
   }
   return (
-    <div role="alert" className="rounded-md border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950 p-4 text-red-900 dark:text-red-200">
+    <div role="alert" className="rounded-sm bg-red-50 dark:bg-red-950 p-4 text-red-900 dark:text-red-200">
       <p className="font-semibold">The report could not be produced.</p>
       <p className="mt-1">{error}</p>
       <button onClick={run} className="btn-primary mt-3">

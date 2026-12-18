@@ -163,7 +163,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             ].map(([value, title, sub, checked]) => (
               <label
                 key={value as string}
-                className="flex cursor-pointer items-start gap-3 rounded-xl border border-ink/15 bg-sheet p-4 transition hover:border-ink/25 has-[:checked]:border-ink has-[:checked]:bg-amber/10"
+                className="flex cursor-pointer items-start gap-3 rounded-xl bg-sheet/70 p-4 transition hover:border-ink/25 has-[:checked]:border-ink has-[:checked]:bg-amber/10"
               >
                 <input type="radio" name="length" value={value as string} defaultChecked={checked as boolean} className="mt-1 accent-[#161b22]" />
                 <span>
@@ -205,7 +205,7 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
             </span>
           </div>
           {mic.state === "blocked" && (
-            <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+            <div role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-900">
               <p className="font-semibold">The interview cannot start without the microphone. To allow it:</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 <li>
@@ -257,14 +257,14 @@ export default function SetupForm({ capReached, debugAvailable }: { capReached: 
         </div>
 
         {debugAvailable && (
-          <label className="flex items-start gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          <label className="flex items-start gap-2 rounded-sm bg-amber-50 p-3 text-xs text-amber-900">
             <input type="checkbox" name="debug" value="1" checked={debug} onChange={(e) => setDebug(e.target.checked)} className="mt-0.5" />
             Debug interview (staff, localhost only): no microphone, no voice, typed answers.
           </label>
         )}
 
         {result?.error && (
-          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
             {result.error}
           </p>
         )}

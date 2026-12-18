@@ -15,7 +15,7 @@
 /* Palette (Avi, Dec 17): paper, ink, and three accents. Sharp corners: only avatars and dots are round. */
 @theme {
   --color-paper: #f7f5f0;
-  --color-sheet: #fcfbf8;
+  --color-sheet: #fbfaf6;
   --color-ink: #161b22;
   --color-amber: #d99b26;
   --color-navy: #2d5377;
@@ -39,8 +39,9 @@ body {
 }
 
 /* Shared styles, as Tailwind v4 utilities so they combine with other classes. */
+/* Surfaces are set apart by tone, not outlines. */
 @utility card {
-  @apply rounded-sm border border-ink/15 bg-sheet;
+  @apply rounded-sm bg-[#eeeae1];
 }
 @utility card-pad {
   @apply p-5 sm:p-6;
